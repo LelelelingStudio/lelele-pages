@@ -131,7 +131,7 @@
   .welcome h2 { font-size: 26px; letter-spacing: -.8px; margin: 0 0 8px; }
   .welcome > .welcome-inner > p { color: var(--muted); font-size: 14px; margin: 0 0 32px; }
 
-  .drop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .drop-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .drop-card {
     display: flex; flex-direction: column; align-items: center; gap: 6px;
     padding: 30px 18px; border-radius: 16px; border: 2px dashed var(--line);
@@ -145,6 +145,7 @@
   .drop-card .di { font-size: 30px; line-height: 1; }
   .drop-card b { font-size: 15px; }
   .drop-card small { color: var(--muted); font-size: 12px; }
+  .drop-card.ghost { border-style: solid; border-color: var(--line); background: var(--surface-2); }
 
   .or {
     display: flex; align-items: center; gap: 12px; color: var(--muted);
@@ -261,6 +262,11 @@
             <span class="di">🗜️</span>
             <b>上传 ZIP</b>
             <small>本地解压，不占服务器</small>
+          </div>
+          <div class="drop-card ghost" id="wBlank">
+            <span class="di">✨</span>
+            <b>还没想好</b>
+            <small>从一张空白页开始</small>
           </div>
         </div>
 

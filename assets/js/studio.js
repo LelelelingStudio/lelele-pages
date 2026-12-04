@@ -12,6 +12,26 @@
   var MAX_EDIT_BYTES = 512 * 1024;   // 超过这个体积不加载进编辑器
   var SAVE_DEBOUNCE = 400;
 
+  var BLANK_HTML = [
+    '<!doctype html>',
+    '<html lang="zh-CN">',
+    '<head>',
+    '  <meta charset="utf-8">',
+    '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+    '  <title>我的网站</title>',
+    '  <style>',
+    '    body { margin: 0; min-height: 100vh; display: grid; place-items: center;',
+    '           font-family: system-ui, -apple-system, "PingFang SC", sans-serif; }',
+    '    h1 { font-size: 28px; font-weight: 600; }',
+    '  </style>',
+    '</head>',
+    '<body>',
+    '  <h1>从这个标题开始改吧</h1>',
+    '</body>',
+    '</html>',
+    ''
+  ].join('\n');
+
   var BINARY_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'woff', 'woff2', 'ttf', 'eot', 'mp3', 'mp4', 'webm'];
   var MIME = {
     png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
@@ -747,6 +767,17 @@
     // 起始页
     $('wFolder').onclick = function () { $('fileFolder').click(); };
     $('wZip').onclick = function () { $('fileZip').click(); };
+    $('wBlank').onclick = function () {
+      if (store.size && !confirm('会清空当前项目，从空白开始，确定吗？')) return;
+      commitEditor();
+      clearStore();
+      setFile('index.html', enc.encode(BLANK_HTML), false);
+      $('projName').value = '我的网站';
+      currentPath = null;
+      renderTree();
+      enterStudio();
+      toast('空白项目已创建，直接在中间写就行');
+    };
     $('tplRow').addEventListener('click', function (e) {
       var el = e.target.closest('[data-tpl]');
       if (!el) return;
