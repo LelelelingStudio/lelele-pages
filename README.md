@@ -53,3 +53,22 @@ var API_BASE = window.LP_API_BASE || 'https://lelele-pages-api.onrender.com';
 
 前端状态栏实时统计**原始文件总字节**，7 MB 转黄、10 MB 转红并锁死发布按钮。
 后端另有 `zip ≤ 10 MB`、`解压后 ≤ 30 MB` 两道校验。
+
+---
+
+## 维护：首页「精选作品」
+
+首页的「精选作品」区块读仓库根目录的 `showroom.json`，展示逻辑是**从列表里随机取 3 个**。
+
+数据由脚本生成，不要手改：
+
+```bash
+node scripts/showroom.mjs        # 预览
+node scripts/showroom.mjs --dry  # 只看结果不写文件
+```
+
+脚本从 `surge list` 里筛出所有 `*.pages.leleleling.site` 的站点，自动抓取各站 `<title>` 作为标题，
+把 Surge 的「最后部署时间」换算成 `createdAt`。
+
+**刷新节奏**：约每 7 天跑一次即可，见 `AGENTS.md`。
+站点还很少的时候不需要自动化——等真实用户多起来，再考虑改成后端发布时自动写入。

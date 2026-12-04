@@ -10,7 +10,6 @@
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="stylesheet" href="assets/css/tokens.css">
 <link rel="stylesheet" href="assets/css/app.css">
-<link rel="preconnect" href="https://showroom.pages.leleleling.site" crossorigin>
 <script>
   // 主题：先于渲染执行，避免闪白
   (function () {
@@ -57,6 +56,7 @@
     .banner-tip { display: none; }
   }
 </style>
+<script src="assets/js/i18n.js"></script>
 </head>
 <body>
 
@@ -98,7 +98,7 @@
 <section class="section" id="gallery">
   <div class="wrap">
     <div class="section-head">
-      <h2>最近发布</h2>
+      <h2>精选作品</h2>
       <span id="galleryMeta">加载中…</span>
       <span class="spacer"></span>
       <a class="nav-link" href="studio.html">也做一个</a>
@@ -213,18 +213,35 @@
     localStorage.setItem('lp-theme', cur);
   });
 
-  var ENDPOINT = 'https://showroom.pages.leleleling.site/projects.json';
+  var ENDPOINT = 'showroom.json';
+  var EN = (window.LP_LANG === 'en');
+  function T(zh, en) { return EN ? en : zh; }
   var grid = document.getElementById('galleryGrid');
   var meta = document.getElementById('galleryMeta');
 
-  function timeAgo(ts) {
-    if (!ts) return '';
-    var d = Date.now() - Number(ts);
-    var day = Math.floor(d / 86400000);
-    if (day <= 0) return '今天';
-    if (day === 1) return '昨天';
-    if (day < 30) return day + ' 天前';
-    return Math.floor(day / 30) + ' 个月前';
+  function updatedLabel(iso) {
+    if (!iso) return '';
+    var d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+    if (EN) {
+      if (d <= 0) return 'updated today';
+      if (d === 1) return 'updated yesterday';
+      if (d < 30) return 'updated ' + d + 'd ago';
+      return 'updated ' + Math.floor(d / 30) + 'mo ago';
+    }
+    if (d <= 0) return '今天更新';
+    if (d === 1) return '昨天更新';
+    if (d < 30) return d + ' 天前更新';
+    return Math.floor(d / 30) + ' 个月前更新';
+  }
+
+  /** 随机取 n 个（Fisher-Yates 洗牌），不够 n 个就全给 */
+  function pickRandom(list, n) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a.slice(0, n);
   }
 
   function escapeHtml(s) {
@@ -236,22 +253,25 @@
   function render(items) {
     if (!items.length) {
       grid.innerHTML = '<div class="empty" style="grid-column:1/-1">' +
-        '<strong>这里还很空</strong>还没有人发布作品，你可以做第一个。<br>' +
-        '<a href="studio.html" style="display:inline-block;margin-top:12px">去做第一个 →</a></div>';
-      meta.textContent = '0 个作品';
+        '<strong>' + T('这里还很空', 'Nothing here yet') + '</strong>' +
+        T('还没有人发布作品，你可以做第一个。', 'Nobody has published anything yet — you can be the first.') +
+        '<br><a href="studio.html" style="display:inline-block;margin-top:12px">' +
+        T('去做第一个 →', 'Be the first →') + '</a></div>';
+      meta.textContent = T('0 个作品', '0 sites');
       return;
     }
-    grid.innerHTML = items.slice(0, 12).map(function (it) {
+    var shown = pickRandom(items, 3);
+    grid.innerHTML = shown.map(function (it) {
       var name = it.title || it.prefix;
       var initial = name.trim().charAt(0).toUpperCase() || 'L';
       return '<a class="card" href="https://' + escapeHtml(it.prefix) + '.pages.leleleling.site" target="_blank" rel="noopener">' +
-        '<span class="card-time">' + timeAgo(it.createdAt) + '</span>' +
+        '<span class="card-time">' + escapeHtml(updatedLabel(it.createdAt)) + '</span>' +
         '<div class="card-thumb">' + escapeHtml(initial) + '</div>' +
         '<p class="card-title">' + escapeHtml(name) + '</p>' +
         '<span class="card-sub">' + escapeHtml(it.prefix) + '.pages.leleleling.site</span>' +
         '</a>';
     }).join('');
-    meta.textContent = items.length + ' 个作品';
+    meta.textContent = T('共 ' + items.length + ' 个作品', items.length + ' sites');
   }
 
   fetch(ENDPOINT + '?t=' + Date.now())
@@ -266,6 +286,5 @@
     });
 })();
 </script>
-<script src="assets/js/i18n.js"></script>
 </body>
 </html>

@@ -37,7 +37,7 @@
     '单次可发布 10 MB · 免登录 · 免费额度内永久在线':
       'Up to 10 MB per publish · No login · Always online within the free tier',
     '点击查看产品详情 · 右键更多选项': 'Click for details · Right-click for options',
-    '最近发布': 'Recently published',
+    '精选作品': 'Featured sites',
     '加载中…': 'Loading…',
     '也做一个': 'Make one too',
     '为什么是它': 'Why this one',
