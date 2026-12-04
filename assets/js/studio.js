@@ -69,9 +69,13 @@
       return (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined;
     } catch (e) { return undefined; }
   }
+  var JUNK_DIRS = ['__MACOSX', '.git', '.svn', '.hg', 'node_modules', '.idea', '.vscode', '__pycache__', '.cache'];
   function isJunk(rel) {
     var parts = rel.split('/');
-    if (parts.indexOf('__MACOSX') >= 0) return true;
+    // 目录级过滤：.git 里有几百个 sample 文件，导入进来会直接把界面拖死
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (JUNK_DIRS.indexOf(parts[i]) >= 0) return true;
+    }
     var b = parts[parts.length - 1];
     return b === '.DS_Store' || b === 'Thumbs.db' || b.indexOf('._') === 0;
   }
@@ -636,6 +640,10 @@
         entries.push([path, f.data]);
       });
       if (!entries.length) throw new Error('没有可以发布的文件');
+
+      // 用户没自带 404.html 时，注入平台统一的双语 404 页
+      var has404 = entries.some(function (e) { return e[0] === '404.html'; });
+      if (!has404) entries.push(['404.html', pack.NOT_FOUND_HTML]);
 
       var finalKey = key;
       if (mode === 'create' && !finalKey) finalKey = pack.randomKey();
