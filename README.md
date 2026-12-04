@@ -1,6 +1,6 @@
 # LelelePages
 
-免费的静态网页云平台前端：**网页版 VS Code 工作台 + 一键发布**。
+免费的静态网页云平台前端：**网页版代码编辑器 + 一键发布**。
 发布目标：`你的前缀.pages.leleleling.site`，自带 HTTPS 与全球 CDN。
 
 - 线上地址：<https://pages.leleleling.site>

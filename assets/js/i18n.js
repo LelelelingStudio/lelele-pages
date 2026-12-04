@@ -41,7 +41,7 @@
     '加载中…': 'Loading…',
     '也做一个': 'Make one too',
     '为什么是它': 'Why this one',
-    '网页版 VS Code': 'VS Code in the browser',
+    '网页版代码编辑器': 'A code editor in the browser',
     '左侧虚拟文件树，右侧语法高亮编辑器，本地实时预览。不用装任何东西。':
       'Virtual file tree on the left, syntax-highlighted editor on the right, live preview. Nothing to install.',
     '四种导入方式': 'Four ways to import',
@@ -79,8 +79,8 @@
     '拖整个文件夹进来、上传 zip、粘贴一段 HTML，或者直接从内置模版开始。系统会自动跳过 .git、缩略图、系统垃圾这些不该发布的东西。':
       'Drag in a whole folder, upload a zip, paste a block of HTML, or start from a built-in template. .git directories, thumbnails and system junk are skipped automatically.',
     '顺手改两笔': 'Tweak a couple of things',
-    '左侧是文件树，右侧是带语法高亮的编辑器，改完能本地预览。不用装 VS Code，不用开终端。':
-      'File tree on the left, syntax-highlighted editor on the right, live preview as you type. No VS Code, no terminal.',
+    '左侧是文件树，右侧是带语法高亮的编辑器，改完能本地预览。不用装任何编辑器，不用开终端。':
+      'File tree on the left, syntax-highlighted editor on the right, live preview as you type. Nothing to install, no terminal.',
     '起个名字，点发布': 'Name it, publish it',
     '填一个前缀（就是网址里你的名字），点发布。十几秒后网址就活了，还会给你一串管理密钥，以后靠它更新或删除。':
       'Pick a prefix (that is your name in the URL) and publish. The site goes live in seconds, and you get a management key to update or delete it later.',
