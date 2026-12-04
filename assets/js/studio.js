@@ -59,7 +59,8 @@
   }
   function toast(msg, ms) {
     var el = $('toast');
-    el.textContent = msg;
+    // 英文界面下按字典翻译；字典里没有就保留原文
+    el.textContent = (window.LP_T ? window.LP_T(msg) : msg);
     el.classList.add('on');
     clearTimeout(toast._t);
     toast._t = setTimeout(function () { el.classList.remove('on'); }, ms || 2400);

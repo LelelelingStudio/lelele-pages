@@ -76,7 +76,7 @@
 
 <section class="hero">
   <div class="wrap">
-    <h1>把网页丢进来，<br><em>十秒上线</em>。</h1>
+    <h1>把网页丢进来，<br><em>十秒上线。</em></h1>
     <p>不用注册账号，不用买服务器。在浏览器里改代码、拖文件夹、传 zip，一键发布到自己的域名，自带永久 HTTPS。</p>
     <div class="hero-actions">
       <a class="btn btn-primary btn-lg" href="studio.html">开始创作 →</a>
@@ -193,11 +193,11 @@
       var url = location.origin + '/assets/img/banner.jpg';
       var done = function () {
         var old = btn.textContent;
-        btn.textContent = '✅ 已复制';
+        btn.textContent = (window.LP_T ? window.LP_T('✅ 已复制') : '✅ 已复制');
         setTimeout(function () { btn.textContent = old; }, 1200);
       };
-      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('复制这个地址：', url); });
-      else prompt('复制这个地址：', url);
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt(window.LP_T ? window.LP_T('复制这个地址：') : '复制这个地址：', url); });
+      else prompt(window.LP_T ? window.LP_T('复制这个地址：') : '复制这个地址：', url);
     }
   });
 })();
@@ -266,5 +266,6 @@
     });
 })();
 </script>
+<script src="assets/js/i18n.js"></script>
 </body>
 </html>
