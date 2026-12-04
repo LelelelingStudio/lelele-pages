@@ -16,6 +16,45 @@
     if (t) document.documentElement.dataset.theme = t;
   })();
 </script>
+<style>
+  /* 首页 banner */
+  .banner-sec { padding: 4px 0 10px; }
+  .banner-hit {
+    display: block; position: relative; border-radius: 22px; overflow: hidden;
+    border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+    transition: transform .25s ease, box-shadow .25s ease; cursor: pointer;
+  }
+  .banner-hit img { display: block; width: 100%; height: auto; }
+  .banner-hit:hover { transform: translateY(-3px); box-shadow: 0 20px 54px rgba(0, 0, 0, .16); }
+  .banner-tip {
+    position: absolute; left: 16px; bottom: 16px; padding: 6px 13px; border-radius: 999px;
+    background: rgba(10, 16, 30, .46); color: #fff; font-size: 12px; letter-spacing: .2px;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    opacity: 0; transform: translateY(4px); transition: opacity .2s, transform .2s;
+    pointer-events: none;
+  }
+  .banner-hit:hover .banner-tip { opacity: 1; transform: none; }
+
+  /* 自定义右键菜单 */
+  .ctx {
+    position: fixed; z-index: 300; min-width: 200px; padding: 6px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow-lg); display: none;
+  }
+  .ctx.open { display: block; }
+  .ctx button, .ctx a {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--ink);
+    font-size: 13.5px; text-align: left; cursor: pointer; text-decoration: none;
+    font-family: inherit;
+  }
+  .ctx button:hover, .ctx a:hover { background: var(--surface-2); }
+  .ctx .sep { height: 1px; background: var(--line); margin: 5px 6px; }
+
+  @media (max-width: 640px) {
+    .banner-tip { display: none; }
+  }
+</style>
 </head>
 <body>
 
@@ -42,6 +81,15 @@
       <a class="btn btn-lg" href="#gallery">看看别人做了什么</a>
     </div>
     <div class="hero-note">单次可发布 10 MB · 免登录 · 免费额度内永久在线</div>
+  </div>
+</section>
+
+<section class="banner-sec">
+  <div class="wrap">
+    <a class="banner-hit" id="bannerHit" href="more.html" aria-label="了解更多 LelelePages 产品介绍">
+      <img src="assets/img/banner.jpg" alt="LelelePages：把网页丢进来，很快上线。Drop. Publish. Done.">
+      <span class="banner-tip">点击查看产品详情 · 右键更多选项</span>
+    </a>
   </div>
 </section>
 
@@ -90,6 +138,68 @@
     <a href="docs.html#rules" style="color:inherit">平台守则</a>
   </div>
 </footer>
+
+<div class="ctx" id="bannerCtx">
+  <a href="more.html">📖 了解 LelelePages</a>
+  <button data-act="studio">🚀 直接开始创作</button>
+  <div class="sep"></div>
+  <button data-act="save">⬇️ 保存这张图片</button>
+  <button data-act="copy">🔗 复制图片地址</button>
+</div>
+
+<script>
+(function () {
+  var hit = document.getElementById('bannerHit');
+  var menu = document.getElementById('bannerCtx');
+  if (!hit || !menu) return;
+
+  function place(x, y) {
+    menu.classList.add('open');
+    var w = menu.offsetWidth, h = menu.offsetHeight;
+    var left = Math.min(x, window.innerWidth - w - 10);
+    var top = Math.min(y, window.innerHeight - h - 10);
+    menu.style.left = Math.max(10, left) + 'px';
+    menu.style.top = Math.max(10, top) + 'px';
+  }
+  function hide() { menu.classList.remove('open'); }
+
+  hit.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    place(e.clientX, e.clientY);
+  });
+  document.addEventListener('click', function (e) {
+    if (!menu.contains(e.target)) hide();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+  window.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
+
+  menu.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+    hide();
+    if (act === 'studio') { location.href = 'studio.html'; return; }
+    if (act === 'save') {
+      var a = document.createElement('a');
+      a.href = 'assets/img/banner.jpg';
+      a.download = 'lelelepages-banner.jpg';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      return;
+    }
+    if (act === 'copy') {
+      var url = location.origin + '/assets/img/banner.jpg';
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = '✅ 已复制';
+        setTimeout(function () { btn.textContent = old; }, 1200);
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('复制这个地址：', url); });
+      else prompt('复制这个地址：', url);
+    }
+  });
+})();
+</script>
 
 <script>
 (function () {

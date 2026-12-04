@@ -720,9 +720,12 @@
     }
   }
 
+  var lastDeploy = null;
+
   function showSuccess(data) {
     $('okUrl').textContent = data.url;
     $('okOpen').href = data.url;
+    lastDeploy = data;
     var note = data.note ? '（' + data.note + '）' : '';
     if (data.manageKey) {
       $('okKeyWrap').hidden = false;
@@ -733,6 +736,42 @@
       $('okDesc').textContent = '已覆盖更新，线上文件已经是新的了。' + note;
     }
     $('okMask').classList.add('open');
+  }
+
+  /** 把站点地址 + 管理密钥存成一个 txt 备份文件 */
+  function downloadBackup() {
+    if (!lastDeploy) return;
+    var url = lastDeploy.url || '';
+    var key = lastDeploy.manageKey || '';
+    var lines = [
+      'LelelePages 站点备份',
+      '====================',
+      '',
+      '站点地址：' + url,
+      ''
+    ];
+    if (key) {
+      lines.push('管理密钥：' + key);
+      lines.push('');
+      lines.push('⚠️ 这串密钥只在上线时显示一次，请妥善保存。');
+      lines.push('   用它才能覆盖更新或删除这个站点，泄露后别人也能改你的站。');
+      lines.push('');
+    }
+    lines.push('发布时间：' + new Date().toLocaleString('zh-CN'));
+    lines.push('');
+    lines.push('—— 由 LelelePages 了了了岭 Pages 生成');
+    lines.push('   https://pages.leleleling.site');
+
+    var blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    var host = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    a.href = URL.createObjectURL(blob);
+    a.download = (host || 'lelelepages') + '.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    toast('已下载备份文件');
   }
 
   /* ── 事件 ─────────────────────────────────────────── */
@@ -867,6 +906,7 @@
 
     // 成功弹窗
     $('okClose').onclick = function () { $('okMask').classList.remove('open'); };
+    $('okDownload').onclick = downloadBackup;
     document.querySelectorAll('[data-copy]').forEach(function (b) {
       b.onclick = function () {
         navigator.clipboard.writeText($(b.getAttribute('data-copy')).textContent)

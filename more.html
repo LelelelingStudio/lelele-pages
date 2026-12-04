@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LelelePages 是什么 · 产品详情</title>
+<meta name="description" content="LelelePages 是一个免注册、免费、自带 HTTPS 的静态网页发布平台。把文件夹拖进来，起个名字，点发布，几十秒后网址就活了。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%232563eb'/><text x='16' y='23' font-size='18' font-family='sans-serif' font-weight='bold' fill='white' text-anchor='middle'>L</text></svg>">
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  .more-hero { padding: 64px 0 24px; text-align: center; }
+  .more-hero img.logo-lg {
+    width: 88px; height: 88px; border-radius: 22px; display: block; margin: 0 auto 22px;
+    box-shadow: 0 14px 34px rgba(37, 99, 235, .22);
+  }
+  .more-hero h1 { font-size: clamp(30px, 4.6vw, 46px); line-height: 1.18; margin: 0 0 14px; letter-spacing: -1px; }
+  .more-hero h1 em { font-style: normal; color: var(--brand); }
+  .more-hero p.lead { max-width: 660px; margin: 0 auto 26px; font-size: 16.5px; line-height: 1.75; color: var(--muted); }
+  .more-hero .en { display: block; font-size: 13px; color: var(--muted); letter-spacing: .3px; margin-top: 6px; }
+
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .step {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+    padding: 24px; position: relative;
+  }
+  .step .n {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand);
+    font-weight: 800; font-size: 14px; margin-bottom: 14px;
+  }
+  .step h3 { margin: 0 0 8px; font-size: 16px; }
+  .step p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
+
+  .cmp { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  .cmp th, .cmp td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: left; }
+  .cmp th { font-size: 12.5px; color: var(--muted); font-weight: 700; letter-spacing: .3px; }
+  .cmp td:first-child { font-weight: 600; }
+  .cmp .yes { color: #16a34a; font-weight: 700; }
+  .cmp .no { color: #dc2626; }
+
+  .faq { display: grid; gap: 12px; }
+  .faq details {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md);
+    padding: 16px 18px;
+  }
+  .faq summary { cursor: pointer; font-weight: 600; font-size: 14.5px; }
+  .faq p { margin: 10px 0 0; font-size: 14px; line-height: 1.75; color: var(--muted); }
+
+  .cta-box {
+    text-align: center; padding: 44px 24px; border-radius: var(--r-lg);
+    background: var(--surface); border: 1px solid var(--line);
+  }
+  .cta-box h2 { margin: 0 0 10px; font-size: 24px; }
+  .cta-box p { margin: 0 0 22px; color: var(--muted); font-size: 14.5px; }
+
+  @media (max-width: 820px) {
+    .grid3 { grid-template-columns: 1fr; }
+    .cmp { font-size: 13px; }
+    .cmp th, .cmp td { padding: 10px 8px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./">
+      <span class="logo-mark">L</span>
+      LelelePages
+    </a>
+    <span class="nav-spacer"></span>
+    <a class="nav-link" href="index.html">首页</a>
+    <a class="nav-link" href="studio.html">工作台</a>
+    <a class="nav-link" href="docs.html">文档</a>
+    <a class="btn btn-primary btn-sm" href="studio.html">开始创作</a>
+  </div>
+</header>
+
+<section class="more-hero">
+  <div class="wrap">
+    <img class="logo-lg" src="assets/img/logo.png" alt="LelelePages 图标">
+    <h1>把网页丢进来，<em>很快上线</em>。</h1>
+    <p class="lead">
+      一个打开就能用的静态网站发布工具。不需要注册账号，不需要买服务器，
+      不需要懂 Git——把文件夹拖进网页，起一个名字，点发布，几十秒后你就有一个能发给任何人的真实网址。
+      <span class="en">Drop. Publish. Done.</span>
+    </p>
+    <a class="btn btn-primary btn-lg" href="studio.html">立即使用 →</a>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>它到底解决了什么</h2></div>
+    <p style="max-width:760px;line-height:1.85;font-size:15px;color:var(--muted);margin:0 0 10px">
+      想让别人看到自己写的网页，过去只有两条路：要么注册 GitHub、学 Git 和仓库那一套；要么租服务器、配域名、装证书。
+      对刚学前端、要做课程作业、或者只想给朋友看一个小 demo 的人来说，这些门槛高得离谱。
+      LelelePages 把这件事压缩成三步，并且把过程中所有需要"配置"的东西都拿掉了。
+    </p>
+    <p style="max-width:760px;line-height:1.85;font-size:15px;color:var(--muted);margin:0">
+      你拿到的是一个 <code>你的名字.pages.leleleling.site</code> 的独立网址，自带永久 HTTPS，
+      全球 CDN 加速，手机电脑都能直接打开，不依赖你的电脑开机。
+    </p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>三步，就三步</h2></div>
+    <div class="grid3">
+      <div class="step">
+        <div class="n">1</div>
+        <h3>把网站放进网页</h3>
+        <p>拖整个文件夹进来、上传 zip、粘贴一段 HTML，或者直接从内置模版开始。系统会自动跳过 .git、缩略图、系统垃圾这些不该发布的东西。</p>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <h3>顺手改两笔</h3>
+        <p>左侧是文件树，右侧是带语法高亮的编辑器，改完能本地预览。不用装 VS Code，不用开终端。</p>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <h3>起个名字，点发布</h3>
+        <p>填一个前缀（就是网址里你的名字），点发布。十几秒后网址就活了，还会给你一串管理密钥，以后靠它更新或删除。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>和别的平台比</h2></div>
+    <table class="cmp">
+      <thead>
+        <tr><th>对比项</th><th>LelelePages</th><th>GitHub Pages</th><th>Vercel / Netlify</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>要注册账号吗</td><td class="yes">不用</td><td class="no">要</td><td class="no">要</td></tr>
+        <tr><td>要学 Git 吗</td><td class="yes">不用</td><td class="no">要</td><td>可选</td></tr>
+        <tr><td>要写构建配置吗</td><td class="yes">不用</td><td>可选</td><td class="no">常要</td></tr>
+        <tr><td>能在网页里改代码吗</td><td class="yes">能</td><td class="no">不能</td><td class="no">不能</td></tr>
+        <tr><td>自带 HTTPS</td><td class="yes">自动</td><td class="yes">自动</td><td class="yes">自动</td></tr>
+        <tr><td>适合谁</td><td>只想把东西放上去的人</td><td>有仓库的开发者</td><td>工程团队</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>额度与规则，一次说清</h2></div>
+    <div class="grid3">
+      <div class="step">
+        <h3>单站 10 MB</h3>
+        <p>按原始文件总字节算，打包后上限 12 MB。放图多的站点建议先压一下图片。</p>
+      </div>
+      <div class="step">
+        <h3>免登录 · 免费</h3>
+        <p>没有账号体系，也就没有"到期付费"这件事。免费额度内站点长期在线。</p>
+      </div>
+      <div class="step">
+        <h3>管理密钥只给一次</h3>
+        <p>发布成功时显示，务必立刻保存。用它才能覆盖更新或删除站点；丢了只能换前缀重来。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>常见问题</h2></div>
+    <div class="faq">
+      <details>
+        <summary>发布需要多久？</summary>
+        <p>首次发布通常十几秒（包含签发证书），之后再更新一般两三秒。</p>
+      </details>
+      <details>
+        <summary>我的网站会一直在线吗？</summary>
+        <p>会。文件托管在 CDN 上，和你自己的电脑是否开机无关。</p>
+      </details>
+      <details>
+        <summary>能放后端吗？</summary>
+        <p>不能。这是一个纯静态托管平台，只托管 HTML、CSS、JavaScript、图片这类文件，不运行服务端代码。</p>
+      </details>
+      <details>
+        <summary>网址能改吗？</summary>
+        <p>前缀定了之后网址就固定了。想换名字等于新建一个站点。</p>
+      </details>
+      <details>
+        <summary>忘了管理密钥怎么办？</summary>
+        <p>无法找回，也无法覆盖更新。你可以用新前缀重新发布一份，旧站点会继续在线但不再受你控制。所以发布成功时请先点「下载备份」，把地址和密钥存成文件。</p>
+      </details>
+      <details>
+        <summary>访问不存在的页面会怎样？</summary>
+        <p>如果你没有自己提供 404.html，平台会自动补一个中英双语、跟随系统深浅色的 404 页面。</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="cta-box">
+      <h2>现在就可以试一次</h2>
+      <p>不用注册，不用填任何资料。打开工作台，拖一个文件夹进去就行。</p>
+      <a class="btn btn-primary btn-lg" href="studio.html">打开工作台 →</a>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>© 2026 了了了岭工作室 · LelelePages</span>
+    <span class="spacer"></span>
+    <a href="index.html" style="color:inherit">首页</a>
+    <a href="docs.html" style="color:inherit">使用说明</a>
+  </div>
+</footer>
+
+</body>
+</html>

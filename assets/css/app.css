@@ -202,11 +202,16 @@ code, pre { font-family: var(--mono); }
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; }
 
 .key-box {
-  display: flex; align-items: center; gap: 8px; margin: 10px 0 6px;
+  display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap;
   background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm);
   padding: 10px 12px; font-family: var(--mono); font-size: 13px; user-select: all;
 }
-.key-box .copy { margin-left: auto; }
+/* 64 位密钥必须能断行，否则会撑破弹窗 */
+.key-box > span:first-child {
+  flex: 1 1 auto; min-width: 0;
+  word-break: break-all; overflow-wrap: anywhere; line-height: 1.55;
+}
+.key-box .copy { margin-left: auto; flex: none; }
 
 .field { margin-bottom: 14px; }
 .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
