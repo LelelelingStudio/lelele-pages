@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作台 · LelelePages</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%232563eb'/><text x='16' y='23' font-size='18' font-family='sans-serif' font-weight='bold' fill='white' text-anchor='middle'>L</text></svg>">
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<script>
+  (function(){var t=localStorage.getItem('lp-theme');if(t)document.documentElement.dataset.theme=t;})();
+</script>
+<!-- CodeMirror 5：UMD 单文件，无依赖、无实例冲突，CDN 挂了会自动降级成原生 textarea -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/material-darker.css">
+<style>
+  html, body { height: 100%; }
+  body.studio { overflow: hidden; }
+
+  .shell { height: 100vh; display: flex; flex-direction: column; }
+  .shell .nav { height: 52px; flex: none; }
+
+  .proj-name {
+    border: 1px solid transparent; border-radius: 8px; padding: 4px 8px;
+    font-weight: 650; font-size: 14px; background: transparent; color: var(--ink);
+    width: 180px; outline: none;
+  }
+  .proj-name:hover { border-color: var(--line); }
+  .proj-name:focus { border-color: var(--brand); background: var(--surface); }
+
+  .main { flex: 1; display: grid; grid-template-columns: 258px 1fr; min-height: 0; }
+
+  /* 左：文件树 */
+  .tree {
+    border-right: 1px solid var(--line); background: var(--surface);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .tree-head {
+    height: 36px; flex: none; display: flex; align-items: center; gap: 4px;
+    padding: 0 8px 0 12px; border-bottom: 1px solid var(--line);
+    font-size: 11.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted);
+  }
+  .tree-head .spacer { flex: 1; }
+  .tree-body { flex: 1; overflow: auto; padding: 6px 4px 20px; font-size: 13px; }
+
+  .node {
+    display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px;
+    cursor: pointer; color: var(--ink-2); white-space: nowrap; user-select: none;
+  }
+  .node:hover { background: var(--surface-2); }
+  .node.active { background: var(--brand-weak); color: var(--brand-ink); font-weight: 600; }
+  .node .ico { flex: none; width: 15px; text-align: center; font-size: 11px; opacity: .75; }
+  .node .label { overflow: hidden; text-overflow: ellipsis; }
+  .node .del {
+    margin-left: auto; opacity: 0; border: 0; background: none; color: var(--muted);
+    cursor: pointer; font-size: 13px; padding: 0 2px;
+  }
+  .node:hover .del { opacity: 1; }
+
+  /* 右：编辑器 */
+  .ed { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
+  .tabs {
+    height: 36px; flex: none; display: flex; align-items: stretch;
+    border-bottom: 1px solid var(--line); overflow-x: auto; background: var(--surface-2);
+  }
+  .tab {
+    display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 13px;
+    border-right: 1px solid var(--line); color: var(--muted); cursor: pointer; white-space: nowrap;
+  }
+  .tab.active { background: var(--surface); color: var(--ink); }
+  #editor { flex: 1; min-height: 0; overflow: auto; }
+  #editor .cm-editor { height: 100%; font-size: 13px; }
+  #editor .cm-scroller { font-family: var(--mono); }
+
+  .fallback-editor {
+    width: 100%; height: 100%; border: 0; padding: 16px; resize: none;
+    font-family: var(--mono); font-size: 13px; line-height: 1.6;
+    background: var(--surface); color: var(--ink); outline: none;
+  }
+
+  /* 状态栏 + 体积条 */
+  .status {
+    grid-column: 1 / -1; height: 34px; flex: none; display: flex; align-items: center;
+    gap: 14px; padding: 0 14px; border-top: 1px solid var(--line);
+    background: var(--surface-2); font-size: 12px; color: var(--muted);
+  }
+  .meter { flex: 1; max-width: 260px; height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--ok); transition: width .2s, background .2s; }
+  .status.warn .meter i { background: var(--warn); }
+  .status.danger .meter i { background: var(--danger); }
+  .status .num { font-variant-numeric: tabular-nums; }
+
+  /* 发布抽屉 */
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%); z-index: 80;
+    background: var(--surface); border-left: 1px solid var(--line);
+    box-shadow: var(--shadow-lg); transform: translateX(100%); transition: transform .22s ease;
+    display: flex; flex-direction: column;
+  }
+  .drawer.open { transform: none; }
+  .drawer-head { padding: 20px 22px 0; }
+  .drawer-head h3 { margin: 0 0 4px; font-size: 17px; }
+  .drawer-head p { margin: 0; font-size: 13px; color: var(--muted); }
+  .seg {
+    display: flex; gap: 4px; margin: 18px 22px 0; padding: 3px; background: var(--surface-2);
+    border-radius: 10px;
+  }
+  .seg button {
+    flex: 1; height: 30px; border: 0; border-radius: 8px; background: transparent;
+    color: var(--muted); font-size: 13px; cursor: pointer;
+  }
+  .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); font-weight: 600; }
+  .drawer-body { flex: 1; overflow: auto; padding: 20px 22px; }
+  .drawer-foot { padding: 16px 22px 22px; border-top: 1px solid var(--line); }
+
+  .prefix-row { display: flex; align-items: center; gap: 0; }
+  .prefix-row .input { border-radius: 9px 0 0 9px; }
+  .prefix-suffix {
+    height: 38px; display: flex; align-items: center; padding: 0 10px; font-size: 12px;
+    color: var(--muted); border: 1px solid var(--line); border-left: 0; border-radius: 0 9px 9px 0;
+    background: var(--surface-2); white-space: nowrap;
+  }
+  .checkline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+
+  /* 移动端 */
+  .m-tabs { display: none; }
+  @media (max-width: 820px) {
+    .main { grid-template-columns: 1fr; }
+    .tree { display: none; }
+    .tree.show { display: flex; }
+    .ed.hide { display: none; }
+    .m-tabs {
+      display: flex; flex: none; height: 40px; border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .m-tabs button {
+      flex: 1; border: 0; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer;
+    }
+    .m-tabs button.on { color: var(--brand); font-weight: 650; }
+    .status { grid-column: 1; }
+    .proj-name { width: 110px; }
+  }
+
+  /* 提示条 */
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 14px); z-index: 100;
+    background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 10px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: .2s ease;
+    box-shadow: var(--shadow-md); max-width: calc(100% - 40px);
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  body[data-theme="dark"] .toast { background: var(--surface-2); color: var(--ink); }
+</style>
+</head>
+<body class="studio">
+<div class="shell">
+
+  <header class="nav">
+    <div class="wrap" style="width:calc(100% - 24px)">
+      <a class="logo" href="./" title="回首页"><span class="logo-mark">L</span></a>
+      <input class="proj-name" id="projName" value="我的第一个网站" maxlength="40" title="项目名">
+      <span class="nav-spacer"></span>
+
+      <button class="btn btn-sm btn-ghost" id="btnFolder" title="导入整个文件夹">📁 文件夹</button>
+      <button class="btn btn-sm btn-ghost" id="btnZip" title="导入 zip 压缩包">🗜️ zip</button>
+      <button class="btn btn-sm btn-ghost" id="btnPaste" title="粘贴整段 HTML">📋 粘贴</button>
+      <button class="btn btn-sm" id="btnPreview" title="在新窗口预览">👁 预览</button>
+      <button class="btn btn-sm btn-primary" id="btnPublish">发布</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="tree" id="treePane">
+      <div class="tree-head">
+        <span>文件</span>
+        <span class="spacer"></span>
+        <button class="icon-btn" id="btnNewFile" title="新建文件" style="width:26px;height:26px">＋</button>
+        <button class="icon-btn" id="btnNewDir" title="新建文件夹" style="width:26px;height:26px">▸</button>
+      </div>
+      <div class="tree-body" id="treeBody"></div>
+    </aside>
+
+    <section class="ed" id="editorPane">
+      <div class="tabs" id="tabs"></div>
+      <div id="editor"></div>
+    </section>
+  </div>
+
+  <div class="m-tabs" id="mTabs">
+    <button data-v="tree" class="on">文件</button>
+    <button data-v="code">代码</button>
+  </div>
+
+  <div class="status" id="status">
+    <span id="stFile">—</span>
+    <span class="num" id="stSize">0.00 MB</span>
+    <div class="meter"><i id="stBar"></i></div>
+    <span id="stHint" style="margin-left:auto">上限 10 MB</span>
+  </div>
+</div>
+
+<!-- 发布抽屉 -->
+<div class="modal-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h3>发布到线上</h3>
+    <p>你的网站会出现在 <code style="font-size:12px">前缀.pages.leleleling.site</code></p>
+    <div class="seg" id="modeSeg">
+      <button data-mode="create" class="on">新建站点</button>
+      <button data-mode="update">更新已有</button>
+      <button data-mode="delete">下线销毁</button>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <div class="field">
+      <label>前缀</label>
+      <div class="prefix-row">
+        <input class="input" id="inPrefix" placeholder="my-site" autocomplete="off" spellcheck="false">
+        <span class="prefix-suffix">.pages.leleleling.site</span>
+      </div>
+    </div>
+    <div class="field" id="keyField" hidden>
+      <label>管理密钥</label>
+      <input class="input" id="inKey" placeholder="key_xxxxxxxxxxxx" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field" id="publicField">
+      <label class="checkline"><input type="checkbox" id="inPublic" checked> 允许在首页「最近发布」里展示</label>
+    </div>
+    <div class="callout" id="modeHint" style="font-size:13px">
+      发布成功后只会显示一次管理密钥，请立刻保存——丢了就只能换个前缀重来。
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <div style="display:flex;gap:10px">
+      <button class="btn" id="btnCloseDrawer" style="flex:1">取消</button>
+      <button class="btn btn-primary" id="btnGo" style="flex:2">开始发布</button>
+    </div>
+    <div style="margin-top:10px;font-size:12px;color:var(--muted);text-align:center" id="goHint"></div>
+  </div>
+</aside>
+
+<!-- 成功弹窗 -->
+<div class="modal-mask" id="okMask">
+  <div class="modal">
+    <h3>🎉 上线成功</h3>
+    <p id="okDesc">你的网站已经可以访问了。</p>
+    <div class="key-box" id="okUrlBox"><span id="okUrl"></span><button class="btn btn-sm copy" data-copy="okUrl">复制</button></div>
+    <div id="okKeyWrap" hidden>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:14px">管理密钥（只显示这一次）</div>
+      <div class="key-box" style="border-color:color-mix(in srgb,var(--warn) 45%,var(--line))">
+        <span id="okKey"></span><button class="btn btn-sm copy" data-copy="okKey">复制</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--warn);margin-top:8px">⚠️ 请现在就复制保存，关闭后无法找回。</div>
+    </div>
+    <div class="modal-actions">
+      <a class="btn" id="okOpen" target="_blank" rel="noopener">打开网站</a>
+      <button class="btn btn-primary" id="okClose">我已保存</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileFolder" webkitdirectory directory multiple hidden>
+<input type="file" id="fileZip" accept=".zip" hidden>
+<input type="file" id="fileAny" multiple hidden>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/xml/xml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/css/css.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/javascript/javascript.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/htmlmixed/htmlmixed.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/closebrackets.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/matchbrackets.js"></script>
+<script src="assets/js/templates.js"></script>
+<script src="assets/js/studio.js"></script>
+</body>
+</html>

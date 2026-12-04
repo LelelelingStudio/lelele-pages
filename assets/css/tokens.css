@@ -1,0 +1,52 @@
+/* ── 设计令牌：整个站点只从这里取色 ─────────────────── */
+:root {
+  --brand: #2563eb;
+  --brand-weak: #dbeafe;
+  --brand-ink: #1e40af;
+  --accent: #06b6d4;
+
+  --bg: #f7f9fc;
+  --surface: #ffffff;
+  --surface-2: #f2f5fa;
+  --ink: #101828;
+  --ink-2: #344054;
+  --muted: #667085;
+  --line: #e4e7ec;
+
+  --ok: #10b981;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .06);
+  --shadow-md: 0 8px 24px rgba(16, 24, 40, .08);
+  --shadow-lg: 0 24px 64px rgba(16, 24, 40, .12);
+
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  --nav-h: 60px;
+}
+
+[data-theme="dark"] {
+  --brand: #60a5fa;
+  --brand-weak: #1e3a8a;
+  --brand-ink: #bfdbfe;
+  --accent: #22d3ee;
+
+  --bg: #0a0f1c;
+  --surface: #111827;
+  --surface-2: #172033;
+  --ink: #e9eefb;
+  --ink-2: #c3cbdc;
+  --muted: #8b98af;
+  --line: #1f2a3f;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .5);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, .6);
+}

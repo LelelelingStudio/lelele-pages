@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LelelePages · 免费静态网页云平台</title>
+<meta name="description" content="不用注册、不用服务器，把一整个网页项目拖进来，十秒上线。托管在 leleleling.site。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%232563eb'/><text x='16' y='23' font-size='18' font-family='sans-serif' font-weight='bold' fill='white' text-anchor='middle'>L</text></svg>">
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<link rel="preconnect" href="https://showroom.pages.leleleling.site" crossorigin>
+<script>
+  // 主题：先于渲染执行，避免闪白
+  (function () {
+    var t = localStorage.getItem('lp-theme');
+    if (t) document.documentElement.dataset.theme = t;
+  })();
+</script>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./">
+      <span class="logo-mark">L</span>
+      LelelePages
+    </a>
+    <span class="nav-spacer"></span>
+    <a class="nav-link" href="studio.html">工作台</a>
+    <a class="nav-link" href="docs.html">文档</a>
+    <button class="icon-btn" id="themeBtn" title="切换深浅色" aria-label="切换深浅色">◐</button>
+    <a class="btn btn-primary btn-sm" href="studio.html">开始创作</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>把网页丢进来，<br><em>十秒上线</em>。</h1>
+    <p>不用注册账号，不用买服务器。在浏览器里改代码、拖文件夹、传 zip，一键发布到自己的域名，自带永久 HTTPS。</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="studio.html">开始创作 →</a>
+      <a class="btn btn-lg" href="#gallery">看看别人做了什么</a>
+    </div>
+    <div class="hero-note">单次可发布 10 MB · 免登录 · 免费额度内永久在线</div>
+  </div>
+</section>
+
+<section class="section" id="gallery">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>最近发布</h2>
+      <span id="galleryMeta">加载中…</span>
+      <span class="spacer"></span>
+      <a class="nav-link" href="studio.html">也做一个</a>
+    </div>
+    <div class="gallery" id="galleryGrid">
+      <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>为什么是它</h2></div>
+    <div class="feats">
+      <div class="feat">
+        <div class="feat-ico">⌘</div>
+        <h3>网页版 VS Code</h3>
+        <p>左侧虚拟文件树，右侧语法高亮编辑器，本地实时预览。不用装任何东西。</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">⇪</div>
+        <h3>四种导入方式</h3>
+        <p>手写代码、拖整个文件夹、上传 zip、粘贴一整段 HTML——都能直接进文件树继续改。</p>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">⚡</div>
+        <h3>一键发布 · 自带 HTTPS</h3>
+        <p>发布到 <code>你的前缀.pages.leleleling.site</code>，全球 CDN + 自动续期证书。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>© 2026 了了了岭工作室 · LelelePages</span>
+    <span class="spacer"></span>
+    <a href="docs.html" style="color:inherit">使用说明</a>
+    <a href="docs.html#rules" style="color:inherit">平台守则</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // 主题切换
+  var btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', function () {
+    var cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = cur;
+    localStorage.setItem('lp-theme', cur);
+  });
+
+  var ENDPOINT = 'https://showroom.pages.leleleling.site/projects.json';
+  var grid = document.getElementById('galleryGrid');
+  var meta = document.getElementById('galleryMeta');
+
+  function timeAgo(ts) {
+    if (!ts) return '';
+    var d = Date.now() - Number(ts);
+    var day = Math.floor(d / 86400000);
+    if (day <= 0) return '今天';
+    if (day === 1) return '昨天';
+    if (day < 30) return day + ' 天前';
+    return Math.floor(day / 30) + ' 个月前';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function render(items) {
+    if (!items.length) {
+      grid.innerHTML = '<div class="empty" style="grid-column:1/-1">' +
+        '<strong>这里还很空</strong>还没有人发布作品，你可以做第一个。<br>' +
+        '<a href="studio.html" style="display:inline-block;margin-top:12px">去做第一个 →</a></div>';
+      meta.textContent = '0 个作品';
+      return;
+    }
+    grid.innerHTML = items.slice(0, 12).map(function (it) {
+      var name = it.title || it.prefix;
+      var initial = name.trim().charAt(0).toUpperCase() || 'L';
+      return '<a class="card" href="https://' + escapeHtml(it.prefix) + '.pages.leleleling.site" target="_blank" rel="noopener">' +
+        '<span class="card-time">' + timeAgo(it.createdAt) + '</span>' +
+        '<div class="card-thumb">' + escapeHtml(initial) + '</div>' +
+        '<p class="card-title">' + escapeHtml(name) + '</p>' +
+        '<span class="card-sub">' + escapeHtml(it.prefix) + '.pages.leleleling.site</span>' +
+        '</a>';
+    }).join('');
+    meta.textContent = items.length + ' 个作品';
+  }
+
+  fetch(ENDPOINT + '?t=' + Date.now())
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      var items = (data && Array.isArray(data.items)) ? data.items.filter(function (i) { return i.public !== false; }) : [];
+      render(items);
+    })
+    .catch(function () {
+      // 数据仓还没上线 / 网络不通，都当作空，不让首页报错
+      render([]);
+    });
+})();
+</script>
+</body>
+</html>
