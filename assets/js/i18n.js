@@ -278,6 +278,15 @@
     '先清空当前项目，再导入新文件': 'Clear the project first, then import',
     '开始导入': 'Start import',
 
+    /* ── 发布成功弹窗 · 了了了游投稿板块 ───── */
+    '🎮 也在做游戏？': '🎮 Also making games?',
+    '了了了游支持开发者投稿——把你做出来的游戏发布过去，让更多人玩到。':
+      'LeleleGame accepts developer submissions — publish the games you build and let more people play them.',
+    '逛逛游戏站': 'Browse LeleleGame',
+    '开发者投稿 →': 'Submit a game →',
+    '投稿需要开发者账号：打开后台会自动跳到登录页，在那里注册即可。':
+      'Submitting needs a developer account: the dashboard redirects to the sign-in page, where you can register.',
+
     /* ── 404 ───────────────────────────────── */
     '这个页面走丢了': 'This page went missing',
     '地址可能打错了，或者这个页面已经搬走。': 'The address may be mistyped, or the page has moved.',
