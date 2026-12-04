@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var API_BASE = window.LP_API_BASE || 'https://lelele-pages-api.onrender.com';
+  var API_BASE = window.LP_API_BASE || 'https://lelele-pages-api.zhaodalu2012.workers.dev';
   var MAX_BYTES = 10 * 1024 * 1024;
   var WARN_BYTES = 7 * 1024 * 1024;
   var MAX_EDIT_BYTES = 512 * 1024;   // 超过这个体积不加载进编辑器
@@ -616,46 +616,68 @@
   async function doDeploy() {
     var prefix = $('inPrefix').value.trim().toLowerCase();
     var key = $('inKey').value.trim();
-    var title = ($('projName').value || prefix).trim();
-    var isPublic = $('inPublic').checked;
 
     if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(prefix)) {
       setGoHint('前缀只能用小写字母、数字和横杠，3~30 位'); return;
     }
+    if (prefix.indexOf('--') >= 0) { setGoHint('前缀里不能有连续横杠'); return; }
     if (mode !== 'create' && !key) { setGoHint('请填写管理密钥'); return; }
 
     commitEditor();
     $('btnGo').disabled = true;
     try {
-      if (typeof JSZip === 'undefined') throw new Error('JSZip 没加载成功，检查网络');
+      var pack = await import('./pack.js');
 
-      setGoHint('正在打包（最高压缩比）…');
-      var zip = new JSZip();
-      store.forEach(function (f, path) { zip.file(path, f.data); });
-      var blob = await zip.generateAsync(
-        { type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } },
-        function (meta) { setGoHint('正在打包 ' + Math.round(meta.percent) + '%'); }
-      );
+      setGoHint('正在整理文件…');
+      var entries = [];
+      var skipped = 0;
+      store.forEach(function (f, path) {
+        if (pack.rejectReason(path)) { skipped += 1; return; }
+        entries.push([path, f.data]);
+      });
+      if (!entries.length) throw new Error('没有可以发布的文件');
+
+      var finalKey = key;
+      if (mode === 'create' && !finalKey) finalKey = pack.randomKey();
+
+      // 每次发布都重新写一份管理凭据文件，否则站点会失去更新权限
+      var hash = await pack.sha256Hex(finalKey);
+      entries.push(['.deploy-meta.json', pack.metaContent({ keyHash: hash, prefix: prefix })]);
+
+      setGoHint('正在打包 ' + entries.length + ' 个文件…');
+      var tgz = await pack.packTarGz(entries);
+      var mb = tgz.length / 1048576;
+      if (tgz.length > 12 * 1048576) {
+        throw new Error('打包后 ' + mb.toFixed(1) + ' MB，超过 12 MB 上限');
+      }
 
       await warmup();
 
-      var fd = new FormData();
-      fd.append('zip', blob, 'site.zip');
-      fd.append('prefix', prefix);
-      fd.append('title', title);
-      if (key) fd.append('manageKey', key);
-      if (mode === 'create') fd.append('public', isPublic ? 'true' : 'false');
-
-      var res = await postForm(API_BASE + '/api/deploy', fd, function (p) {
-        setGoHint('上传中 ' + Math.round(p * 100) + '%');
+      setGoHint('正在上传 ' + (tgz.length / 1024).toFixed(0) + ' KB…');
+      var res = await fetch(API_BASE + '/api/publish', {
+        method: 'POST',
+        headers: {
+          'x-prefix': prefix,
+          'x-mode': mode,
+          'x-manage-key': finalKey,
+          'x-file-count': String(entries.length)
+        },
+        body: tgz,
+        signal: timeoutSignal(180000)
       });
+      var data = null;
+      try { data = await res.json(); } catch (e) { /* 非 JSON */ }
 
-      if (res.status >= 200 && res.status < 300 && res.data && res.data.ok) {
-        if (res.data.manageKey) saveKey(prefix, res.data.manageKey);
+      if (res.ok && data && data.ok) {
+        if (mode === 'create') saveKey(prefix, finalKey);
         closeDrawer();
-        showSuccess(res.data);
+        showSuccess({
+          url: data.url,
+          manageKey: mode === 'create' ? finalKey : null,
+          note: skipped ? ('已跳过 ' + skipped + ' 个不该发布出去的文件') : ''
+        });
       } else {
-        setGoHint('❌ ' + ((res.data && res.data.message) || ('发布失败（' + res.status + '）')));
+        setGoHint('❌ ' + ((data && data.message) || ('发布失败（' + res.status + '）')));
       }
     } catch (e) {
       setGoHint('❌ ' + (e.message || '发生未知错误'));
@@ -693,13 +715,14 @@
   function showSuccess(data) {
     $('okUrl').textContent = data.url;
     $('okOpen').href = data.url;
+    var note = data.note ? '（' + data.note + '）' : '';
     if (data.manageKey) {
       $('okKeyWrap').hidden = false;
       $('okKey').textContent = data.manageKey;
-      $('okDesc').textContent = '你的网站已经上线，记下这串密钥才能以后更新它。';
+      $('okDesc').textContent = '你的网站已经上线，记下这串密钥才能以后更新它。' + note;
     } else {
       $('okKeyWrap').hidden = true;
-      $('okDesc').textContent = '已覆盖更新，线上文件已经是新的了。';
+      $('okDesc').textContent = '已覆盖更新，线上文件已经是新的了。' + note;
     }
     $('okMask').classList.add('open');
   }
