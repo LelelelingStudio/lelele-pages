@@ -28,7 +28,7 @@
   .proj-name:hover { border-color: var(--line); }
   .proj-name:focus { border-color: var(--brand); background: var(--surface); }
 
-  .main { flex: 1; display: grid; grid-template-columns: 258px 1fr; min-height: 0; }
+  .main { flex: 1; display: grid; grid-template-columns: 258px 1fr; min-height: 0; position: relative; }
 
   /* 左：文件树 */
   .tree {
@@ -122,6 +122,62 @@
   }
   .checkline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
 
+  /* ── 起始页 ─────────────────────────────────── */
+  .welcome {
+    position: absolute; inset: 0; z-index: 5; overflow: auto;
+    background: var(--bg); display: grid; place-items: center; padding: 40px 24px;
+  }
+  .welcome-inner { width: min(720px, 100%); text-align: center; }
+  .welcome h2 { font-size: 26px; letter-spacing: -.8px; margin: 0 0 8px; }
+  .welcome > .welcome-inner > p { color: var(--muted); font-size: 14px; margin: 0 0 32px; }
+
+  .drop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .drop-card {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 30px 18px; border-radius: 16px; border: 2px dashed var(--line);
+    background: var(--surface); color: var(--ink); cursor: pointer;
+    transition: .18s ease; text-align: center;
+  }
+  .drop-card:hover, .drop-card.hot {
+    border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--surface));
+    transform: translateY(-2px); box-shadow: var(--shadow-md);
+  }
+  .drop-card .di { font-size: 30px; line-height: 1; }
+  .drop-card b { font-size: 15px; }
+  .drop-card small { color: var(--muted); font-size: 12px; }
+
+  .or {
+    display: flex; align-items: center; gap: 12px; color: var(--muted);
+    font-size: 12.5px; margin: 28px 0 18px;
+  }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .tpl-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tpl {
+    padding: 14px 10px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--surface); cursor: pointer; transition: .16s; font-size: 12.5px; color: var(--ink-2);
+  }
+  .tpl:hover { border-color: var(--brand); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+  .tpl .ti { display: block; font-size: 20px; margin-bottom: 6px; }
+
+  .drop-veil {
+    position: absolute; inset: 0; z-index: 20; display: none; place-items: center;
+    background: color-mix(in srgb, var(--brand) 10%, var(--bg));
+    border: 3px dashed var(--brand); border-radius: 2px; pointer-events: none;
+  }
+  .drop-veil.on { display: grid; }
+  .drop-veil span { font-size: 16px; font-weight: 650; color: var(--brand-ink); }
+
+  /* 导入方式选择 */
+  .radio-row {
+    display: flex; gap: 10px; align-items: flex-start; padding: 12px;
+    border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; cursor: pointer;
+  }
+  .radio-row.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--surface)); }
+  .radio-row input { margin-top: 3px; }
+  .radio-row b { display: block; font-size: 14px; margin-bottom: 2px; }
+  .radio-row span { font-size: 12.5px; color: var(--muted); }
+
   /* 移动端 */
   .m-tabs { display: none; }
   @media (max-width: 820px) {
@@ -129,6 +185,11 @@
     .tree { display: none; }
     .tree.show { display: flex; }
     .ed.hide { display: none; }
+    .welcome { padding: 28px 18px; }
+    .welcome h2 { font-size: 21px; }
+    .drop-row { grid-template-columns: 1fr; gap: 12px; }
+    .drop-card { padding: 22px 14px; }
+    .tpl-row { grid-template-columns: 1fr 1fr; }
     .m-tabs {
       display: flex; flex: none; height: 40px; border-top: 1px solid var(--line);
       background: var(--surface);
@@ -184,6 +245,31 @@
       <div class="tabs" id="tabs"></div>
       <div id="editor"></div>
     </section>
+
+    <div class="welcome" id="welcome">
+      <div class="welcome-inner">
+        <h2>把网页拖进来</h2>
+        <p>整个文件夹或 .zip 都可以，文件会进到左边的树里，随时能接着改。</p>
+
+        <div class="drop-row">
+          <div class="drop-card" id="wFolder">
+            <span class="di">📁</span>
+            <b>上传文件夹</b>
+            <small>保留完整目录结构</small>
+          </div>
+          <div class="drop-card" id="wZip">
+            <span class="di">🗜️</span>
+            <b>上传 ZIP</b>
+            <small>本地解压，不占服务器</small>
+          </div>
+        </div>
+
+        <div class="or">或者从模版开始</div>
+        <div class="tpl-row" id="tplRow"></div>
+      </div>
+    </div>
+
+    <div class="drop-veil" id="dropVeil"><span>松手，丢进来</span></div>
   </div>
 
   <div class="m-tabs" id="mTabs">
@@ -262,6 +348,26 @@
 <input type="file" id="fileFolder" webkitdirectory directory multiple hidden>
 <input type="file" id="fileZip" accept=".zip" hidden>
 <input type="file" id="fileAny" multiple hidden>
+
+<!-- 导入方式 -->
+<div class="modal-mask" id="importMask">
+  <div class="modal">
+    <h3>导入 <span id="impCount">0</span> 个文件</h3>
+    <p id="impDesc">当前项目里已经有文件，你想怎么处理？</p>
+    <label class="radio-row on" data-imp="merge">
+      <input type="radio" name="impMode" value="merge" checked>
+      <div><b>重叠合并</b><span>同路径的文件被替换，其余文件保留</span></div>
+    </label>
+    <label class="radio-row" data-imp="replace">
+      <input type="radio" name="impMode" value="replace">
+      <div><b>完全覆盖</b><span>先清空当前项目，再导入新文件</span></div>
+    </label>
+    <div class="modal-actions">
+      <button class="btn" id="impCancel">取消</button>
+      <button class="btn btn-primary" id="impOk">开始导入</button>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 

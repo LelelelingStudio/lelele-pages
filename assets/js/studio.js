@@ -1,13 +1,16 @@
-/* LelelePages 工作台：虚拟文件树 + 编辑器 + 导入 + 预览 + 发布
-   没有任何构建步骤，纯浏览器脚本。*/
+/* LelelePages 工作台
+   目标：文件成千上万也不卡。三条硬规则：
+   1. 编辑器只渲染视口内的行（viewportMargin 不是 Infinity）
+   2. 输入不逐字编码，400ms 防抖后再落盘
+   3. 大文件不进编辑器，导入分批让出主线程 */
 (function () {
   'use strict';
 
-  /* ── 配置 ───────────────────────────────────────────── */
-  // 后端地址：Render 部署完成后替换成实际域名
   var API_BASE = window.LP_API_BASE || 'https://lelele-pages-api.onrender.com';
   var MAX_BYTES = 10 * 1024 * 1024;
   var WARN_BYTES = 7 * 1024 * 1024;
+  var MAX_EDIT_BYTES = 512 * 1024;   // 超过这个体积不加载进编辑器
+  var SAVE_DEBOUNCE = 400;
 
   var BINARY_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'woff', 'woff2', 'ttf', 'eot', 'mp3', 'mp4', 'webm'];
   var MIME = {
@@ -17,60 +20,66 @@
     mp4: 'video/mp4', webm: 'video/webm'
   };
 
-  /* ── 小工具 ─────────────────────────────────────────── */
+  /* ── 基础工具 ─────────────────────────────────────── */
   function $(id) { return document.getElementById(id); }
   var enc = new TextEncoder();
   var dec = new TextDecoder();
 
-  function extOf(p) {
-    var i = p.lastIndexOf('.');
-    return i < 0 ? '' : p.slice(i + 1).toLowerCase();
-  }
-  function isBinaryPath(p) {
-    return BINARY_EXT.indexOf(extOf(p)) >= 0;
-  }
+  function extOf(p) { var i = p.lastIndexOf('.'); return i < 0 ? '' : p.slice(i + 1).toLowerCase(); }
+  function isBinaryPath(p) { return BINARY_EXT.indexOf(extOf(p)) >= 0; }
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function fmtMB(bytes) {
-    return (bytes / 1048576).toFixed(2);
+  function fmtSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(2) + ' MB';
   }
   function toast(msg, ms) {
     var el = $('toast');
     el.textContent = msg;
     el.classList.add('on');
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { el.classList.remove('on'); }, ms || 2600);
+    toast._t = setTimeout(function () { el.classList.remove('on'); }, ms || 2400);
   }
-  // 老浏览器没有 AbortSignal.timeout，退回"没有超时"，不让整页崩
   function timeoutSignal(ms) {
     try {
       return (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined;
     } catch (e) { return undefined; }
   }
+  function isJunk(rel) {
+    var parts = rel.split('/');
+    if (parts.indexOf('__MACOSX') >= 0) return true;
+    var b = parts[parts.length - 1];
+    return b === '.DS_Store' || b === 'Thumbs.db' || b.indexOf('._') === 0;
+  }
 
-  /* ── 状态 ───────────────────────────────────────────── */
-  var store = new Map();      // path -> { data: Uint8Array, binary: bool }
+  /* ── 状态（total 用缓存，避免每次全量遍历）───────── */
+  var store = new Map();
+  var totalCache = 0;
   var currentPath = null;
-  var cm = null;              // CodeMirror 实例
-  var mode = 'create';        // create | update | delete
+  var cm = null;
+  var cmReadOnly = false;
+  var dirty = false;
+  var saveTimer = null;
 
-  /* ── 文件读写 ───────────────────────────────────────── */
-  function readText(path) {
+  function setFile(path, data, binary) {
+    var old = store.get(path);
+    if (old) totalCache -= old.data.byteLength;
+    store.set(path, { data: data, binary: !!binary });
+    totalCache += data.byteLength;
+  }
+  function delFile(path) {
     var f = store.get(path);
-    return f ? dec.decode(f.data) : '';
+    if (!f) return;
+    totalCache -= f.data.byteLength;
+    store.delete(path);
   }
-  function writeText(path, text) { store.set(path, { data: enc.encode(text), binary: false }); }
-  function writeBinary(path, u8) { store.set(path, { data: u8, binary: true }); }
-  function totalBytes() {
-    var n = 0;
-    store.forEach(function (f) { n += f.data.byteLength; });
-    return n;
-  }
+  function clearStore() { store.clear(); totalCache = 0; }
 
-  /* ── 文件树 ─────────────────────────────────────────── */
+  /* ── 文件树 ───────────────────────────────────────── */
   function buildTree() {
     var root = { dirs: new Map(), files: [] };
     Array.from(store.keys()).sort().forEach(function (path) {
@@ -96,65 +105,72 @@
   }
 
   function renderTree() {
-    var host = $('treeBody');
     var tree = buildTree();
     var html = [];
 
-    function walk(node, prefix, depth) {
+    (function walk(node, prefix, depth) {
       Array.from(node.dirs.keys()).sort().forEach(function (name) {
-        var p = prefix ? prefix + '/' + name : name;
         html.push(
           '<div class="node" style="padding-left:' + (8 + depth * 12) + 'px">' +
           '<span class="ico">▸</span><span class="label">' + esc(name) + '</span></div>'
         );
-        walk(node.dirs.get(name), p, depth + 1);
+        walk(node.dirs.get(name), prefix ? prefix + '/' + name : name, depth + 1);
       });
       node.files.forEach(function (f) {
-        var active = f.path === currentPath ? ' active' : '';
         html.push(
-          '<div class="node' + active + '" data-path="' + esc(f.path) + '" style="padding-left:' + (8 + depth * 12) + 'px">' +
+          '<div class="node' + (f.path === currentPath ? ' active' : '') + '" data-path="' + esc(f.path) +
+          '" style="padding-left:' + (8 + depth * 12) + 'px">' +
           '<span class="ico">' + fileIcon(f.name) + '</span>' +
           '<span class="label">' + esc(f.name) + '</span>' +
           '<button class="del" data-del="' + esc(f.path) + '" title="删除">×</button></div>'
         );
       });
+    })(tree, '', 0);
+
+    $('treeBody').innerHTML = html.join('') ||
+      '<div style="padding:16px;color:var(--muted);font-size:13px">空项目</div>';
+  }
+
+  // 点文件时只切换高亮，不重建整棵树（文件多时这一步省很多）
+  function markActive() {
+    var all = $('treeBody').querySelectorAll('.node');
+    for (var i = 0; i < all.length; i++) {
+      var p = all[i].getAttribute('data-path');
+      if (p) all[i].classList.toggle('active', p === currentPath);
     }
-    walk(tree, '', 0);
-    host.innerHTML = html.join('') || '<div style="padding:16px;color:var(--muted);font-size:13px">空项目</div>';
   }
 
   function renderTabs() {
-    var tabs = $('tabs');
-    if (!currentPath) { tabs.innerHTML = ''; return; }
-    tabs.innerHTML = '<div class="tab active">' + fileIcon(currentPath) + ' ' + esc(currentPath) + '</div>';
+    $('tabs').innerHTML = currentPath
+      ? '<div class="tab active">' + fileIcon(currentPath) + ' ' + esc(currentPath) + '</div>'
+      : '';
   }
 
   function renderStatus() {
-    var total = totalBytes();
-    var pct = Math.min(100, (total / MAX_BYTES) * 100);
-    var bar = $('stBar');
-    var status = $('status');
-    bar.style.width = pct + '%';
+    var pct = Math.min(100, (totalCache / MAX_BYTES) * 100);
+    $('stBar').style.width = pct + '%';
     $('stFile').textContent = currentPath || '—';
-    $('stSize').textContent = fmtMB(total) + ' / 10.00 MB';
-    status.classList.toggle('warn', total >= WARN_BYTES && total < MAX_BYTES);
-    status.classList.toggle('danger', total >= MAX_BYTES);
+    $('stSize').textContent = (totalCache / 1048576).toFixed(2) + ' / 10.00 MB';
+
+    var status = $('status');
+    status.classList.toggle('warn', totalCache >= WARN_BYTES && totalCache < MAX_BYTES);
+    status.classList.toggle('danger', totalCache >= MAX_BYTES);
 
     var hint = $('stHint');
-    if (total >= MAX_BYTES) {
+    if (totalCache >= MAX_BYTES) {
       hint.textContent = '已超出 10 MB 上限，请删减大文件';
       hint.style.color = 'var(--danger)';
-    } else if (total >= WARN_BYTES) {
+    } else if (totalCache >= WARN_BYTES) {
       hint.textContent = '体积偏大，建议压缩图片';
       hint.style.color = 'var(--warn)';
     } else {
       hint.textContent = '上限 10 MB';
       hint.style.color = '';
     }
-    $('btnPublish').disabled = total >= MAX_BYTES;
+    $('btnPublish').disabled = totalCache >= MAX_BYTES;
   }
 
-  /* ── 编辑器 ─────────────────────────────────────────── */
+  /* ── 编辑器 ───────────────────────────────────────── */
   function modeFor(path) {
     var e = extOf(path);
     if (e === 'html' || e === 'htm') return 'htmlmixed';
@@ -165,143 +181,269 @@
     return null;
   }
 
+  function currentTheme() {
+    return document.documentElement.dataset.theme === 'dark' ? 'material-darker' : 'default';
+  }
+
   function initEditor() {
     var host = $('editor');
-    if (window.CodeMirror) {
-      cm = window.CodeMirror(host, {
-        value: '',
-        mode: 'htmlmixed',
-        lineNumbers: true,
-        lineWrapping: true,
-        autoCloseBrackets: true,
-        matchBrackets: true,
-        indentUnit: 2,
-        tabSize: 2,
-        theme: document.documentElement.dataset.theme === 'dark' ? 'material-darker' : 'default',
-        viewportMargin: Infinity
-      });
-      cm.on('change', function () {
-        if (!currentPath || cm._silent) return;
-        writeText(currentPath, cm.getValue());
-        renderStatus();
-      });
-    } else {
+    if (!window.CodeMirror) {
       var ta = document.createElement('textarea');
       ta.className = 'fallback-editor';
       ta.id = 'fallbackTa';
       ta.spellcheck = false;
       host.appendChild(ta);
-      ta.addEventListener('input', function () {
-        if (!currentPath) return;
-        writeText(currentPath, ta.value);
+      return;
+    }
+    cm = window.CodeMirror(host, {
+      value: '',
+      mode: 'htmlmixed',
+      lineNumbers: true,
+      lineWrapping: true,
+      autoCloseBrackets: true,
+      matchBrackets: true,
+      indentUnit: 2,
+      tabSize: 2,
+      theme: currentTheme(),
+      viewportMargin: 10          // ← 关键：只渲染视口附近，不是整篇
+    });
+    cm.on('change', function () {
+      if (!currentPath || cm._silent || cmReadOnly) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        saveTimer = null;
+        setFile(currentPath, enc.encode(cm.getValue()), false);
+        dirty = true;
         renderStatus();
-      });
+      }, SAVE_DEBOUNCE);
+    });
+  }
+
+  // 把编辑器里还没落盘的改动立刻写进 store
+  function commitEditor() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      if (currentPath && cm && !cmReadOnly) {
+        setFile(currentPath, enc.encode(cm.getValue()), false);
+      }
     }
   }
 
   function openFile(path) {
     if (!store.has(path)) return;
     currentPath = path;
-    var text = readText(path);
+    var f = store.get(path);
+    var size = f.data.byteLength;
+    var tooBig = size > MAX_EDIT_BYTES;
+
     if (cm) {
       cm._silent = true;
-      cm.setOption('mode', modeFor(path));
-      cm.setValue(text);
+      if (f.binary || tooBig) {
+        cmReadOnly = true;
+        cm.setOption('readOnly', true);
+        cm.setOption('mode', null);
+        cm.setValue(
+          f.binary
+            ? '/* 这是二进制文件，大小 ' + fmtSize(size) + ' */\n/* 可以正常发布，但不能在线编辑 */'
+            : '/* 文件偏大（' + fmtSize(size) + '），为防卡顿不加载到编辑器 */\n/* 它会原样发布出去；想改请下载到本地改完再传上来 */'
+        );
+      } else {
+        cmReadOnly = false;
+        cm.setOption('readOnly', false);
+        cm.setOption('mode', modeFor(path));
+        cm.setValue(dec.decode(f.data));
+      }
       cm._silent = false;
-      setTimeout(function () { cm.refresh(); }, 0);
     } else {
       var ta = $('fallbackTa');
-      if (ta) ta.value = text;
+      if (ta) {
+        ta.value = f.binary || tooBig ? '' : dec.decode(f.data);
+        ta.readOnly = f.binary || tooBig;
+      }
     }
-    renderTree();
+    markActive();
     renderTabs();
     renderStatus();
   }
 
-  /* ── 项目初始化 ─────────────────────────────────────── */
-  function loadTemplate(tpl) {
-    store.clear();
-    Object.keys(tpl.files).forEach(function (p) { writeText(p, tpl.files[p]); });
-    openFile('index.html');
-    $('projName').value = tpl.name || '我的网站';
+  /* ── 起始页 ───────────────────────────────────────── */
+  function renderTemplates() {
+    var list = window.LP_TEMPLATES || [];
+    $('tplRow').innerHTML = list.map(function (t) {
+      return '<div class="tpl" data-tpl="' + esc(t.id) + '"><span class="ti">' +
+        t.icon + '</span>' + esc(t.name) + '</div>';
+    }).join('');
   }
 
-  /* ── 导入：文件夹 / zip / 粘贴 ──────────────────────── */
+  function enterStudio() {
+    $('welcome').style.display = 'none';
+    var first = store.has('index.html') ? 'index.html' : Array.from(store.keys())[0];
+    if (first) openFile(first);
+    else { currentPath = null; renderTree(); renderTabs(); renderStatus(); }
+  }
+
+  function useTemplate(tpl) {
+    if (store.size && !confirm('会清空当前项目并从模版重新开始，确定吗？')) return;
+    commitEditor();
+    clearStore();
+    Object.keys(tpl.files).forEach(function (p) {
+      setFile(p, enc.encode(tpl.files[p]), false);
+    });
+    $('projName').value = tpl.name || '我的网站';
+    currentPath = null;
+    renderTree();
+    enterStudio();
+    toast('已创建：' + tpl.name);
+  }
+
+  /* ── 导入：先选合并 / 覆盖，再落盘 ────────────────── */
+  var pendingItems = null;
+
   function stripTopFolder(items) {
-    // items: [{path, getData}]，如果全都压在同一层目录下，剥掉那层
     if (!items.length) return items;
     var tops = {};
     items.forEach(function (it) { tops[it.path.split('/')[0]] = 1; });
-    var keys = Object.keys(tops);
     var nested = items.every(function (it) { return it.path.indexOf('/') > 0; });
-    if (keys.length === 1 && nested) {
+    if (Object.keys(tops).length === 1 && nested) {
       return items.map(function (it) {
         return { path: it.path.split('/').slice(1).join('/'), getData: it.getData };
-      });
+      }).filter(function (it) { return it.path; });
     }
     return items;
   }
 
-  async function importFolder(fileList) {
+  function beginImport(items) {
+    items = (items || []).filter(function (it) { return it.path && !isJunk(it.path); });
+    if (!items.length) { toast('没读到任何文件'); return; }
+
+    pendingItems = items;
+    $('impCount').textContent = items.length;
+    $('impDesc').textContent = store.size
+      ? '当前项目已有 ' + store.size + ' 个文件，你想怎么处理？'
+      : '当前是空项目，直接导入就好。';
+    $('importMask').classList.add('open');
+  }
+
+  async function runImport() {
+    var mode = (document.querySelector('input[name="impMode"]:checked') || {}).value || 'merge';
+    var items = pendingItems;
+    pendingItems = null;
+    $('importMask').classList.remove('open');
+    if (!items) return;
+
+    commitEditor();
+    if (mode === 'replace') clearStore();
+
+    var done = 0;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      try {
+        var buf = new Uint8Array(await it.getData());
+        setFile(it.path, buf, isBinaryPath(it.path));
+      } catch (e) { /* 单个文件坏了就跳过 */ }
+      done += 1;
+      // 每 25 个文件让出一次主线程，界面不会假死
+      if (done % 25 === 0) {
+        toast('正在导入 ' + done + ' / ' + items.length);
+        await new Promise(function (r) { setTimeout(r, 0); });
+      }
+    }
+
+    dirty = true;
+    renderTree();
+    enterStudio();
+    toast(mode === 'replace'
+      ? '已覆盖导入 ' + done + ' 个文件'
+      : '已合并 ' + done + ' 个文件（同路径已替换）', 3000);
+  }
+
+  function readFolderInput(fileList) {
     var items = [];
     for (var i = 0; i < fileList.length; i++) {
       var f = fileList[i];
       var rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
-      if (rel.split('/').some(function (s) { return s === '__MACOSX' || s.startsWith('._'); })) continue;
-      if (rel.split('/').pop() === '.DS_Store') continue;
       items.push({ path: rel, getData: (function (file) { return function () { return file.arrayBuffer(); }; })(f) });
     }
-    var normalized = stripTopFolder(items);
-    store.clear();
-    for (var j = 0; j < normalized.length; j++) {
-      var buf = new Uint8Array(await normalized[j].getData());
-      var p = normalized[j].path;
-      store.set(p, isBinaryPath(p) ? { data: buf, binary: true } : { data: buf, binary: false });
-    }
-    if (!store.has('index.html')) {
-      toast('⚠️ 根目录没有 index.html，发布会被拒绝', 4000);
-    }
-    var first = store.has('index.html') ? 'index.html' : Array.from(store.keys())[0];
-    openFile(first);
-    toast('已导入 ' + store.size + ' 个文件');
+    beginImport(stripTopFolder(items));
   }
 
-  async function importZip(file) {
+  async function readZipFile(file) {
     if (typeof JSZip === 'undefined') { toast('JSZip 没加载成功，检查网络'); return; }
+    toast('正在解压…');
     var zip = await JSZip.loadAsync(await file.arrayBuffer());
-    var entries = [];
+    var items = [];
     zip.forEach(function (rel, entry) {
       if (entry.dir) return;
-      if (rel.indexOf('__MACOSX/') === 0 || rel.split('/').pop() === '.DS_Store') return;
-      entries.push({ path: rel, getData: function () { return entry.async('uint8array'); } });
+      items.push({
+        path: rel,
+        getData: (function (e) { return function () { return e.async('uint8array'); }; })(entry)
+      });
     });
-    var normalized = stripTopFolder(entries);
-    store.clear();
-    for (var i = 0; i < normalized.length; i++) {
-      var data = await normalized[i].getData();
-      var p = normalized[i].path;
-      store.set(p, isBinaryPath(p) ? { data: data, binary: true } : { data: data, binary: false });
-    }
-    if (!store.has('index.html')) toast('⚠️ 根目录没有 index.html，发布会被拒绝', 4000);
-    openFile(store.has('index.html') ? 'index.html' : Array.from(store.keys())[0]);
-    toast('已解压 ' + store.size + ' 个文件');
+    beginImport(stripTopFolder(items));
   }
 
+  /* ── 拖拽整个文件夹 ──────────────────────────────── */
+  function walkEntry(entry, prefix) {
+    prefix = prefix || '';
+    return new Promise(function (resolve) {
+      if (!entry) { resolve([]); return; }
+      if (entry.isFile) {
+        entry.file(function (f) {
+          resolve([{ path: prefix + f.name, getData: function () { return f.arrayBuffer(); } }]);
+        });
+        return;
+      }
+      if (entry.isDirectory) {
+        var reader = entry.createReader();
+        var out = [];
+        var readMore = function () {
+          reader.readEntries(async function (batch) {
+            if (!batch.length) { resolve(out); return; }
+            for (var i = 0; i < batch.length; i++) {
+              var sub = await walkEntry(batch[i], prefix + entry.name + '/');
+              out = out.concat(sub);
+            }
+            readMore();
+          });
+        };
+        readMore();
+        return;
+      }
+      resolve([]);
+    });
+  }
+
+  async function handleDrop(e) {
+    var items = [];
+    var dtItems = e.dataTransfer.items;
+    if (dtItems && dtItems.length && dtItems[0].webkitGetAsEntry) {
+      for (var i = 0; i < dtItems.length; i++) {
+        var entry = dtItems[i].webkitGetAsEntry();
+        if (entry) items = items.concat(await walkEntry(entry));
+      }
+    } else {
+      for (var j = 0; j < e.dataTransfer.files.length; j++) {
+        var f = e.dataTransfer.files[j];
+        items.push({ path: f.name, getData: (function (file) { return function () { return file.arrayBuffer(); }; })(f) });
+      }
+    }
+    beginImport(stripTopFolder(items));
+  }
+
+  /* ── 粘贴 ─────────────────────────────────────────── */
   function openPasteModal() {
     var mask = document.createElement('div');
     mask.className = 'modal-mask open';
     mask.innerHTML =
       '<div class="modal" style="width:min(640px,100%)">' +
-      '  <h3>粘贴整段 HTML</h3>' +
-      '  <p>内容会写进 <code>index.html</code>，原有内容将被覆盖。</p>' +
-      '  <textarea id="pasteArea" spellcheck="false" style="width:100%;height:240px;padding:12px;' +
-      '    border:1px solid var(--line);border-radius:10px;background:var(--surface-2);' +
-      '    font-family:var(--mono);font-size:12.5px;resize:vertical;outline:none"></textarea>' +
-      '  <div class="modal-actions">' +
-      '    <button class="btn" data-x>取消</button>' +
-      '    <button class="btn btn-primary" data-ok>写入 index.html</button>' +
-      '  </div>' +
-      '</div>';
+      '<h3>粘贴整段 HTML</h3>' +
+      '<p>内容会写进 <code>index.html</code>，原有内容将被覆盖。</p>' +
+      '<textarea id="pasteArea" spellcheck="false" style="width:100%;height:240px;padding:12px;' +
+      'border:1px solid var(--line);border-radius:10px;background:var(--surface-2);' +
+      'font-family:var(--mono);font-size:12.5px;resize:vertical;outline:none"></textarea>' +
+      '<div class="modal-actions"><button class="btn" data-x>取消</button>' +
+      '<button class="btn btn-primary" data-ok>写入 index.html</button></div></div>';
     document.body.appendChild(mask);
     var ta = mask.querySelector('#pasteArea');
     setTimeout(function () { ta.focus(); }, 50);
@@ -309,14 +451,15 @@
     mask.querySelector('[data-ok]').onclick = function () {
       var v = ta.value.trim();
       if (!v) { toast('内容是空的'); return; }
-      writeText('index.html', v);
-      openFile('index.html');
+      setFile('index.html', enc.encode(v), false);
+      markActive(); renderTabs(); renderStatus();
+      if ($('welcome').style.display !== 'none') enterStudio(); else openFile('index.html');
       mask.remove();
       toast('已写入 index.html');
     };
   }
 
-  /* ── 预览：把所有本地资源内联成一个 HTML ─────────────── */
+  /* ── 预览 ─────────────────────────────────────────── */
   function resolveRel(href) {
     var h = String(href || '').split('?')[0].split('#')[0];
     if (!h || /^(https?:)?\/\//.test(h) || h.indexOf('data:') === 0) return null;
@@ -338,14 +481,14 @@
 
   function buildPreview() {
     if (!store.has('index.html')) throw new Error('根目录没有 index.html');
-    var html = readText('index.html');
-    var doc = new DOMParser().parseFromString(html, 'text/html');
+    commitEditor();
+    var doc = new DOMParser().parseFromString(dec.decode(store.get('index.html').data), 'text/html');
 
     doc.querySelectorAll('link[rel="stylesheet"]').forEach(function (link) {
       var p = resolveRel(link.getAttribute('href'));
       if (!p || !store.has(p)) return;
       var style = doc.createElement('style');
-      style.textContent = readText(p);
+      style.textContent = dec.decode(store.get(p).data);
       link.parentNode.replaceChild(style, link);
     });
 
@@ -353,7 +496,7 @@
       var p = resolveRel(s.getAttribute('src'));
       if (!p || !store.has(p)) return;
       var n = doc.createElement('script');
-      n.textContent = readText(p);
+      n.textContent = dec.decode(store.get(p).data);
       s.parentNode.replaceChild(n, s);
     });
 
@@ -361,7 +504,7 @@
       var p = resolveRel(img.getAttribute('src'));
       if (!p || !store.has(p)) return;
       var f = store.get(p);
-      if (f && f.data.byteLength > 2 * 1024 * 1024) return; // 别把预览撑爆
+      if (!f || f.data.byteLength > 2 * 1024 * 1024) return;
       var uri = toDataUri(p);
       if (uri) img.setAttribute('src', uri);
     });
@@ -379,10 +522,12 @@
     w.document.close();
   }
 
-  /* ── 发布 ───────────────────────────────────────────── */
+  /* ── 发布 ─────────────────────────────────────────── */
   function setGoHint(t) { $('goHint').textContent = t || ''; }
-
   function openDrawer() {
+    if (!store.size) { toast('先导入文件，或者从模版开始'); return; }
+    if (!store.has('index.html')) { toast('根目录需要有一个 index.html 才能发布'); return; }
+    commitEditor();
     $('drawer').classList.add('open');
     $('drawerMask').classList.add('open');
     applyMode(mode);
@@ -392,6 +537,7 @@
     $('drawerMask').classList.remove('open');
   }
 
+  var mode = 'create';
   function applyMode(m) {
     mode = m;
     Array.prototype.forEach.call($('modeSeg').children, function (b) {
@@ -401,15 +547,10 @@
     $('publicField').hidden = m !== 'create';
     $('btnGo').textContent = m === 'delete' ? '确认下线' : (m === 'update' ? '覆盖更新' : '开始发布');
     $('btnGo').className = 'btn ' + (m === 'delete' ? 'btn-danger' : 'btn-primary');
-
     var hint = $('modeHint');
-    if (m === 'create') {
-      hint.textContent = '发布成功后只会显示一次管理密钥，请立刻保存——丢了就只能换个前缀重来。';
-    } else if (m === 'update') {
-      hint.textContent = '用原前缀 + 原密钥覆盖线上文件。密钥错了会被拒绝（403）。';
-    } else {
-      hint.textContent = '⚠️ 会彻底删除这个网站并释放域名，无法撤销。';
-    }
+    if (m === 'create') hint.textContent = '发布成功后只会显示一次管理密钥，请立刻保存——丢了就只能换个前缀重来。';
+    else if (m === 'update') hint.textContent = '用原前缀 + 原密钥覆盖线上文件。密钥错了会被拒绝（403）。';
+    else hint.textContent = '⚠️ 会彻底删除这个网站并释放域名，无法撤销。';
   }
 
   function saveKey(prefix, key) {
@@ -417,7 +558,7 @@
       var all = JSON.parse(localStorage.getItem('lp-keys') || '{}');
       all[prefix] = key;
       localStorage.setItem('lp-keys', JSON.stringify(all));
-    } catch (e) { /* 忽略 */ }
+    } catch (e) { /* ignore */ }
   }
   function getKey(prefix) {
     try {
@@ -428,9 +569,7 @@
 
   async function warmup() {
     setGoHint('正在唤醒后端（免费服务闲置会休眠，约 1 分钟）…');
-    try {
-      await fetch(API_BASE + '/api/health', { signal: timeoutSignal(95000) });
-    } catch (e) { /* 唤醒失败也继续试，真正的错误由发布请求报 */ }
+    try { await fetch(API_BASE + '/api/health', { signal: timeoutSignal(95000) }); } catch (e) { /* ignore */ }
   }
 
   function postForm(url, formData, onProgress) {
@@ -461,14 +600,11 @@
     var isPublic = $('inPublic').checked;
 
     if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(prefix)) {
-      setGoHint('前缀只能用小写字母、数字和横杠，3~30 位');
-      return;
+      setGoHint('前缀只能用小写字母、数字和横杠，3~30 位'); return;
     }
-    if (mode !== 'create' && !key) {
-      setGoHint('请填写管理密钥');
-      return;
-    }
+    if (mode !== 'create' && !key) { setGoHint('请填写管理密钥'); return; }
 
+    commitEditor();
     $('btnGo').disabled = true;
     try {
       if (typeof JSZip === 'undefined') throw new Error('JSZip 没加载成功，检查网络');
@@ -525,12 +661,8 @@
         signal: timeoutSignal(95000)
       });
       var data = await res.json().catch(function () { return null; });
-      if (res.ok && data && data.ok) {
-        closeDrawer();
-        toast('已下线：' + prefix);
-      } else {
-        setGoHint('❌ ' + ((data && data.message) || ('下线失败（' + res.status + '）')));
-      }
+      if (res.ok && data && data.ok) { closeDrawer(); toast('已下线：' + prefix); }
+      else setGoHint('❌ ' + ((data && data.message) || ('下线失败（' + res.status + '）')));
     } catch (e) {
       setGoHint('❌ ' + (e.message || '发生未知错误'));
     } finally {
@@ -552,34 +684,38 @@
     $('okMask').classList.add('open');
   }
 
-  /* ── 事件绑定 ───────────────────────────────────────── */
+  /* ── 事件 ─────────────────────────────────────────── */
   function bind() {
-    // 文件树点击 / 删除
+    // 树
     $('treeBody').addEventListener('click', function (e) {
       var del = e.target.closest('[data-del]');
       if (del) {
         e.stopPropagation();
         var p = del.getAttribute('data-del');
         if (confirm('删除 ' + p + ' ?')) {
-          store.delete(p);
+          commitEditor();
+          delFile(p);
           if (currentPath === p) {
             var first = Array.from(store.keys())[0] || null;
-            if (first) openFile(first); else { currentPath = null; renderTree(); renderTabs(); renderStatus(); }
+            currentPath = null;
+            renderTree();
+            if (first) openFile(first); else { renderTabs(); renderStatus(); }
           } else { renderTree(); renderStatus(); }
         }
         return;
       }
       var node = e.target.closest('[data-path]');
-      if (node) openFile(node.getAttribute('data-path'));
+      if (node) { commitEditor(); openFile(node.getAttribute('data-path')); }
     });
 
-    // 新建文件 / 文件夹
     $('btnNewFile').onclick = function () {
       var name = prompt('新文件路径（可以带目录，例如 about.html 或 css/extra.css）');
       if (!name) return;
       name = name.replace(/^\/+/, '').trim();
       if (!name) return;
-      writeText(name, '');
+      setFile(name, enc.encode(''), false);
+      renderTree();
+      enterStudio();
       openFile(name);
     };
     $('btnNewDir').onclick = function () {
@@ -587,8 +723,7 @@
       if (!name) return;
       var dir = name.replace(/^\/+|\/+$/g, '');
       if (!dir) return;
-      // 空目录在 zip 里会丢，用一个占位文件撑住
-      writeText(dir + '/.keep', '');
+      setFile(dir + '/.keep', enc.encode(''), false);
       renderTree();
       toast('已创建 ' + dir + '/');
     };
@@ -601,12 +736,57 @@
     $('btnPublish').onclick = openDrawer;
 
     $('fileFolder').addEventListener('change', function (e) {
-      if (e.target.files.length) importFolder(e.target.files);
+      if (e.target.files.length) readFolderInput(e.target.files);
       e.target.value = '';
     });
     $('fileZip').addEventListener('change', function (e) {
-      if (e.target.files[0]) importZip(e.target.files[0]);
+      if (e.target.files[0]) readZipFile(e.target.files[0]);
       e.target.value = '';
+    });
+
+    // 起始页
+    $('wFolder').onclick = function () { $('fileFolder').click(); };
+    $('wZip').onclick = function () { $('fileZip').click(); };
+    $('tplRow').addEventListener('click', function (e) {
+      var el = e.target.closest('[data-tpl]');
+      if (!el) return;
+      var tpl = (window.LP_TEMPLATES || []).filter(function (t) { return t.id === el.dataset.tpl; })[0];
+      if (tpl) useTemplate(tpl);
+    });
+
+    // 拖拽
+    var veil = $('dropVeil');
+    var dragDepth = 0;
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') < 0) return;
+        e.preventDefault();
+        if (ev === 'dragenter') dragDepth += 1;
+        veil.classList.add('on');
+      });
+    });
+    document.addEventListener('dragleave', function (e) {
+      // 只有真正离开窗口时才收遮罩（嵌套元素的 dragleave 会乱报）
+      if (!e.relatedTarget) { dragDepth = 0; veil.classList.remove('on'); }
+    });
+    document.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dragDepth = 0;
+      veil.classList.remove('on');
+      handleDrop(e);
+    });
+
+    // 导入弹窗
+    $('impCancel').onclick = function () { pendingItems = null; $('importMask').classList.remove('open'); };
+    $('impOk').onclick = runImport;
+    $('importMask').addEventListener('click', function (e) {
+      var row = e.target.closest('[data-imp]');
+      if (row) {
+        Array.prototype.forEach.call($('importMask').querySelectorAll('.radio-row'), function (r) {
+          r.classList.toggle('on', r === row);
+        });
+        row.querySelector('input').checked = true;
+      }
     });
 
     // 抽屉
@@ -618,7 +798,6 @@
     $('drawerMask').onclick = closeDrawer;
     $('btnGo').onclick = function () { mode === 'delete' ? doTeardown() : doDeploy(); };
 
-    // 前缀输入自动带出已存密钥
     $('inPrefix').addEventListener('change', function () {
       var k = getKey(this.value.trim().toLowerCase());
       if (k && !$('inKey').value) $('inKey').value = k;
@@ -628,9 +807,8 @@
     $('okClose').onclick = function () { $('okMask').classList.remove('open'); };
     document.querySelectorAll('[data-copy]').forEach(function (b) {
       b.onclick = function () {
-        var txt = $(b.getAttribute('data-copy')).textContent;
-        navigator.clipboard.writeText(txt).then(function () { toast('已复制'); },
-          function () { toast('复制失败，手动选中吧'); });
+        navigator.clipboard.writeText($(b.getAttribute('data-copy')).textContent)
+          .then(function () { toast('已复制'); }, function () { toast('复制失败，手动选中吧'); });
       };
     });
 
@@ -639,29 +817,32 @@
       var b = e.target.closest('button');
       if (!b) return;
       Array.prototype.forEach.call($('mTabs').children, function (x) { x.classList.toggle('on', x === b); });
-      var v = b.dataset.v;
-      $('treePane').classList.toggle('show', v === 'tree');
-      $('editorPane').classList.toggle('hide', v === 'tree');
+      $('treePane').classList.toggle('show', b.dataset.v === 'tree');
+      $('editorPane').classList.toggle('hide', b.dataset.v === 'tree');
     });
 
-    // 离开提醒
+    // 只在我们改过东西时才拦离开
     window.addEventListener('beforeunload', function (e) {
-      if (store.size > 0) { e.preventDefault(); e.returnValue = ''; }
+      if (dirty) { e.preventDefault(); e.returnValue = ''; }
     });
   }
 
-  /* ── 启动 ───────────────────────────────────────────── */
+  /* ── 主题同步 ─────────────────────────────────────── */
+  function syncTheme() {
+    if (cm) cm.setOption('theme', currentTheme());
+  }
+  var observer = new MutationObserver(syncTheme);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* ── 启动：停在起始页，不预先塞模版 ────────────────── */
   function boot() {
     initEditor();
-    var tpl = (window.LP_TEMPLATES && window.LP_TEMPLATES[0]) || { files: { 'index.html': '<h1>Hello</h1>' }, name: '我的网站' };
-    loadTemplate(tpl);
+    renderTemplates();
     bind();
     renderStatus();
+    renderTree();
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
-  } else {
-    boot();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
