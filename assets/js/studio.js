@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var API_BASE = window.LP_API_BASE || 'https://lelele-pages-api.zhaodalu2012.workers.dev';
+  var API_BASE = window.LP_API_BASE || 'https://back-pages.leleleling.site';
   var MAX_BYTES = 10 * 1024 * 1024;
   var WARN_BYTES = 7 * 1024 * 1024;
   var MAX_EDIT_BYTES = 512 * 1024;   // 超过这个体积不加载进编辑器
