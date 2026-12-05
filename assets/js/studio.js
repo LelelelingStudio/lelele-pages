@@ -646,6 +646,32 @@
       var has404 = entries.some(function (e) { return e[0] === '404.html'; });
       if (!has404) entries.push(['404.html', pack.NOT_FOUND_HTML]);
 
+      // 分享图：不管用户要不要，横版 + 方版都生成一张随站点上传
+      setGoHint('正在生成分享图…');
+      var share = await import('./sharecard.js');
+      var host = prefix + '.pages.leleleling.site';
+      var occupied = new Set(entries.map(function (e) { return e[0].toLowerCase(); }));
+      var names = share.pickShareNames(occupied);
+      var preset = share.getPreset(sharePresetId);
+      var pageTitle = share.guessTitle(store) || prefix;
+      var cvWide = document.createElement('canvas');
+      var cvSquare = document.createElement('canvas');
+      share.drawShare(cvWide, { title: pageTitle, host: host, shape: 'wide', colors: preset });
+      share.drawShare(cvSquare, { title: pageTitle, host: host, shape: 'square', colors: preset });
+      entries.push([names[0], await share.toPngBytes(cvWide)]);
+      entries.push([names[1], await share.toPngBytes(cvSquare)]);
+
+      // 给首页补 og / twitter 标签，社交平台才抓得到这张图（已有 og:image 就不动）
+      for (var ei = 0; ei < entries.length; ei++) {
+        if (entries[ei][0] === 'index.html') {
+          var rawHtml = typeof entries[ei][1] === 'string'
+            ? entries[ei][1]
+            : new TextDecoder('utf-8').decode(entries[ei][1]);
+          entries[ei][1] = share.injectMeta(rawHtml, { host: host, image: names[0], square: names[1] });
+          break;
+        }
+      }
+
       var finalKey = key;
       if (mode === 'create' && !finalKey) finalKey = pack.randomKey();
 
@@ -683,7 +709,8 @@
         showSuccess({
           url: data.url,
           manageKey: mode === 'create' ? finalKey : null,
-          note: skipped ? ('已跳过 ' + skipped + ' 个不该发布出去的文件') : ''
+          note: skipped ? ('已跳过 ' + skipped + ' 个不该发布出去的文件') : '',
+          share: { names: names, presetId: sharePresetId, host: host, title: pageTitle }
         });
       } else {
         setGoHint('❌ ' + ((data && data.message) || ('发布失败（' + res.status + '）')));
@@ -722,12 +749,18 @@
   }
 
   var lastDeploy = null;
+  var lastShare = null;       // { names, presetId, host, title }
+  var sharePresetId = 'ink';
+  var shareShape = 'wide';
+  var shareCanvas = null;     // 当前预览的画布，用于下载
 
   function showSuccess(data) {
     $('okUrl').textContent = data.url;
     $('okOpen').href = data.url;
     lastDeploy = data;
     var note = data.note ? '（' + data.note + '）' : '';
+    if (data.share) renderSharePanel(data.share);
+    else $('shareBox').hidden = true;
     if (data.manageKey) {
       $('okKeyWrap').hidden = false;
       $('okKey').textContent = data.manageKey;
@@ -773,6 +806,108 @@
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     toast('已下载备份文件');
+  }
+
+  /* ── 分享图 ───────────────────────────────────────── */
+
+  /** 渲染色板（抽屉和成功弹窗共用一个） */
+  async function paintSwatches(el) {
+    if (!el) return;
+    var share = await import('./sharecard.js');
+    el.innerHTML = share.PRESETS.map(function (p) {
+      var on = p.id === sharePresetId ? ' on' : '';
+      return '<button type="button" class="swatch' + on + '" data-preset="' + p.id + '" title="' + p.name + '" ' +
+        'style="background:' + p.bg + '"><i style="background:linear-gradient(135deg,' + p.a1 + ',' + p.a2 + ')"></i></button>';
+    }).join('');
+  }
+
+  async function paintAllSwatches() {
+    await paintSwatches($('swatchesDrawer'));
+    await paintSwatches($('swatchesModal'));
+  }
+
+  function renderSharePanel(info) {
+    lastShare = info;
+    sharePresetId = info.presetId || sharePresetId;
+    $('shareBox').hidden = false;
+    $('shareFiles').textContent = info.names[0] + ' · ' + info.names[1];
+    $('shareNote').textContent = '这两张已经传到你站点的根目录了，链接贴出去平台会自动抓到。'
+      + '在这里换颜色只影响下载的那张，想换线上的图再发布一次就行。';
+    paintAllSwatches();
+    redrawShare();
+    renderShareLinks();
+  }
+
+  async function redrawShare() {
+    if (!lastShare) return;
+    var share = await import('./sharecard.js');
+    var cv = document.createElement('canvas');
+    share.drawShare(cv, {
+      title: lastShare.title,
+      host: lastShare.host,
+      shape: shareShape,
+      colors: share.getPreset(sharePresetId),
+    });
+    shareCanvas = cv;
+    $('shareImg').src = cv.toDataURL('image/png');
+  }
+
+  function downloadShareImage() {
+    if (!shareCanvas || !lastShare) return;
+    shareCanvas.toBlob(function (b) {
+      if (!b) { toast('导出失败，换个浏览器试试'); return; }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = (lastShare.host.split('.')[0] || 'share') + (shareShape === 'wide' ? '' : '-square') + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      toast('已下载分享图');
+    }, 'image/png');
+  }
+
+  async function renderShareLinks() {
+    if (!lastShare) return;
+    var share = await import('./sharecard.js');
+    var url = 'https://' + lastShare.host + '/';
+    var text = share.shareText(lastShare.title, lastShare.host);
+    $('shareLinks').innerHTML = share.shareLinks(url, text).map(function (l) {
+      if (l.href) {
+        return '<a class="chip" href="' + l.href + '" target="_blank" rel="noopener noreferrer">' + l.name + '</a>';
+      }
+      return '<span class="chip chip-off" title="' + l.note + '">' + l.name + '</span>';
+    }).join('');
+  }
+
+  async function copyShareText() {
+    if (!lastShare) return;
+    var share = await import('./sharecard.js');
+    var text = share.shareText(lastShare.title, lastShare.host);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('文案已复制，直接粘贴就行');
+    } catch (e) {
+      toast(text);
+    }
+  }
+
+  /* ── 从备份 txt 回填地址与密钥 ───────────────────── */
+  function loadBackupFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var txt = String(reader.result || '');
+      var urlM = txt.match(/https?:\/\/([a-z0-9][a-z0-9-]*)\.pages\.leleleling\.site/i);
+      var keyM = txt.match(/管理密钥[：:]\s*([^\s]+)/) || txt.match(/\b([a-f0-9]{64})\b/);
+      var got = 0;
+      if (urlM) { $('inPrefix').value = urlM[1].toLowerCase(); got += 1; }
+      if (keyM) { $('inKey').value = keyM[1].trim(); got += 1; }
+      if (got === 2) toast('已从备份读出地址和密钥');
+      else if (got === 1) toast('只读到一部分，另一项请手填');
+      else toast('没认出这份备份，请手动填写');
+    };
+    reader.onerror = function () { toast('读文件失败'); };
+    reader.readAsText(file, 'utf-8');
   }
 
   /* ── 事件 ─────────────────────────────────────────── */
@@ -908,6 +1043,36 @@
     // 成功弹窗
     $('okClose').onclick = function () { $('okMask').classList.remove('open'); };
     $('okDownload').onclick = downloadBackup;
+
+    // 从备份 txt 回填地址与密钥
+    $('btnLoadBak').onclick = function () { $('fileBak').click(); };
+    $('fileBak').onchange = function () {
+      var f = this.files && this.files[0];
+      if (f) loadBackupFile(f);
+      this.value = '';
+    };
+
+    // 分享图：尺寸切换、换色、下载、复制文案
+    $('shareTabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-shape]');
+      if (!b) return;
+      shareShape = b.dataset.shape;
+      Array.prototype.forEach.call($('shareTabs').children, function (x) {
+        x.classList.toggle('on', x === b);
+      });
+      redrawShare();
+    });
+    function onSwatch(e) {
+      var b = e.target.closest('[data-preset]');
+      if (!b) return;
+      sharePresetId = b.dataset.preset;
+      paintAllSwatches();
+      redrawShare();
+    }
+    $('swatchesDrawer').addEventListener('click', onSwatch);
+    $('swatchesModal').addEventListener('click', onSwatch);
+    $('shareDownload').onclick = downloadShareImage;
+    $('shareCopyText').onclick = copyShareText;
     document.querySelectorAll('[data-copy]').forEach(function (b) {
       b.onclick = function () {
         navigator.clipboard.writeText($(b.getAttribute('data-copy')).textContent)
@@ -942,6 +1107,7 @@
     initEditor();
     renderTemplates();
     bind();
+    paintAllSwatches();
     renderStatus();
     renderTree();
   }

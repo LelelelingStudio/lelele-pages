@@ -316,9 +316,16 @@
     <div class="field" id="keyField" hidden>
       <label>管理密钥</label>
       <input class="input" id="inKey" placeholder="key_xxxxxxxxxxxx" autocomplete="off" spellcheck="false">
+      <button class="btn btn-sm" id="btnLoadBak" style="margin-top:8px">📄 从备份文件读取</button>
+      <p class="field-note">选上线时下载的那份 .txt，地址和密钥会自动填好。</p>
     </div>
     <div class="field" id="publicField">
-      <label class="checkline"><input type="checkbox" id="inPublic" checked> 允许在首页「最近发布」里展示</label>
+      <label class="checkline"><input type="checkbox" id="inPublic" checked> 允许在首页「精选作品」里展示</label>
+    </div>
+    <div class="field">
+      <label>分享图配色</label>
+      <div class="swatches" id="swatchesDrawer"></div>
+      <p class="field-note">发布时会自动生成横版与方版各一张，随站点一起传上去。默认那套最百搭。</p>
     </div>
     <div class="callout" id="modeHint" style="font-size:13px">
       发布成功后只会显示一次管理密钥，请立刻保存——丢了就只能换个前缀重来。
@@ -346,6 +353,25 @@
       </div>
       <div style="font-size:12.5px;color:var(--warn);margin-top:8px">⚠️ 请现在就复制保存，关闭后无法找回。</div>
     </div>
+    <div class="share-box" id="shareBox">
+      <div class="share-box-head">
+        <span>🖼️ 分享图</span>
+        <span class="share-files" id="shareFiles"></span>
+      </div>
+      <div class="share-tabs" id="shareTabs">
+        <button type="button" data-shape="wide" class="on">横版 1200×630</button>
+        <button type="button" data-shape="square">方版 1080×1080</button>
+      </div>
+      <img class="share-img" id="shareImg" alt="分享图预览">
+      <div class="swatches" id="swatchesModal"></div>
+      <div class="share-acts">
+        <button type="button" class="btn btn-sm" id="shareDownload">下载这张</button>
+        <button type="button" class="btn btn-sm" id="shareCopyText">复制文案</button>
+      </div>
+      <div class="share-links" id="shareLinks"></div>
+      <p class="field-note" id="shareNote"></p>
+    </div>
+
     <div class="modal-actions">
       <button class="btn" id="okDownload">下载备份</button>
       <a class="btn" id="okOpen" target="_blank" rel="noopener">打开网站</a>
@@ -366,6 +392,7 @@
 
 <input type="file" id="fileFolder" webkitdirectory directory multiple hidden>
 <input type="file" id="fileZip" accept=".zip" hidden>
+<input type="file" id="fileBak" accept=".txt,.md,.bak,text/plain" hidden>
 <input type="file" id="fileAny" multiple hidden>
 
 <!-- 导入方式 -->

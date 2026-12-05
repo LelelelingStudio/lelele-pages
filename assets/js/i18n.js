@@ -256,7 +256,27 @@
     '下线销毁': 'Take down',
     '前缀': 'Prefix',
     '管理密钥': 'Management key',
-    '允许在首页「最近发布」里展示': 'Show under “Recently published” on the home page',
+    '允许在首页「精选作品」里展示': 'Show under “Featured sites” on the home page',
+    '📄 从备份文件读取': '📄 Read from backup file',
+    '选上线时下载的那份 .txt，地址和密钥会自动填好。':
+      'Pick the .txt you downloaded on publish day — the address and key fill themselves in.',
+    '分享图配色': 'Share image colors',
+    '发布时会自动生成横版与方版各一张，随站点一起传上去。默认那套最百搭。':
+      'A wide and a square share image are generated and uploaded with your site. The default palette goes with almost anything.',
+    '🖼️ 分享图': '🖼️ Share image',
+    '横版 1200×630': 'Wide 1200×630',
+    '方版 1080×1080': 'Square 1080×1080',
+    '下载这张': 'Download this one',
+    '复制文案': 'Copy caption',
+    '这两张已经传到你站点的根目录了，链接贴出去平台会自动抓到。在这里换颜色只影响下载的那张，想换线上的图再发布一次就行。':
+      'Both images are now in your site root, so shared links pick them up. Changing colors here only affects the download — publish again to update the live one.',
+    '已从备份读出地址和密钥': 'Address and key loaded from the backup',
+    '只读到一部分，另一项请手填': 'Only part was recognised — please fill in the rest',
+    '没认出这份备份，请手动填写': 'Could not read this backup — please fill it in manually',
+    '读文件失败': 'Could not read the file',
+    '导出失败，换个浏览器试试': 'Export failed — try another browser',
+    '已下载分享图': 'Share image downloaded',
+    '文案已复制，直接粘贴就行': 'Caption copied — paste it anywhere',
     '发布成功后只会显示一次管理密钥，请立刻保存——丢了就只能换个前缀重来。':
       'The management key is shown only once after publishing — save it immediately, or you will have to start over with a new prefix.',
     '取消': 'Cancel',
