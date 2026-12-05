@@ -27,7 +27,7 @@ git push
 
 - **数据来源**：`surge list` 输出里所有 `*.pages.leleleling.site` 的站点。不收 `*.surge.sh`（那是我们自己的预览站）。
 - **站点标题**：自动从站点 `<title>` 抓取，抓不到则用前缀首字母大写。想固定标题就改脚本里的 `TITLE_OVERRIDE`。
-- **线上只随机展示 3 个**（`index.html` 里的 `pickRandom(items, 3)`），不足 3 个就全展示。
+- **线上只随机展示 6 个**（`index.html` 里的 `pickRandom(items, 6)`），不足 6 个就全展示。站点变多以后可以调大这个数。
 - **不要手工编辑 `showroom.json`**：`createdAt` 由脚本从 Surge 的"最后部署时间"换算，手改会在下次刷新时被覆盖。
 
 ### 前置条件

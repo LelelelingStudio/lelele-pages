@@ -260,7 +260,7 @@
       meta.textContent = T('0 个作品', '0 sites');
       return;
     }
-    var shown = pickRandom(items, 3);
+    var shown = pickRandom(items, 6);   // 首页三列布局，6 个正好两行
     grid.innerHTML = shown.map(function (it) {
       var name = it.title || it.prefix;
       var initial = name.trim().charAt(0).toUpperCase() || 'L';
