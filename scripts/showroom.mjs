@@ -76,6 +76,25 @@ async function fetchTitle(url) {
   }
 }
 
+/** 读站点根目录的 .deploy-meta.json，看作者是否勾掉了「首页展示」。
+    读不到（老站没有这个文件、或网络失败）一律按公开处理，宁可多收不要漏收。 */
+async function fetchIsPublic(domain) {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch('https://' + domain + '/.deploy-meta.json?t=' + Date.now(), {
+      signal: ctl.signal,
+      headers: { 'cache-control': 'no-cache' }
+    });
+    clearTimeout(timer);
+    if (!res.ok) return true;
+    const j = JSON.parse(await res.text());
+    return j.public !== false;
+  } catch {
+    return true;
+  }
+}
+
 function readExisting() {
   try {
     const raw = JSON.parse(readFileSync(OUT, 'utf8'));
@@ -118,7 +137,15 @@ async function main() {
   const old = new Map(readExisting().map(it => [it.prefix, it]));
 
   const items = [];
+  const hidden = [];
   for (const r of rows) {
+    // 作者在发布时勾掉了「允许在首页展示」→ 不收，但要告诉他
+    const isPublic = await fetchIsPublic(r.domain);
+    if (!isPublic) {
+      hidden.push(r.prefix);
+      continue;
+    }
+
     const prev = old.get(r.prefix);
     let title = TITLE_OVERRIDE[r.prefix] || prev?.title || null;
 
@@ -150,6 +177,11 @@ async function main() {
 
   console.log(`收录 ${items.length} 个站点：`);
   items.forEach(it => console.log(`  · ${it.prefix.padEnd(12)} ${it.title}`));
+
+  if (hidden.length) {
+    console.log(`\n跳过 ${hidden.length} 个（作者取消了首页展示）：`);
+    hidden.forEach(p => console.log(`  - ${p}`));
+  }
 
   if (DRY) {
     console.log('\n--- dry run，未写文件 ---');

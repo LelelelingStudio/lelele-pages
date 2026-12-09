@@ -123,12 +123,14 @@ export async function sha256Hex(str) {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function metaContent({ keyHash, prefix }) {
+export function metaContent({ keyHash, prefix, isPublic }) {
   return JSON.stringify({
     platform: 'lelelepages',
     version: 1,
     prefix,
     keyHash,
+    // 是否在首页「精选作品」展示。首页数据由 scripts/showroom.mjs 生成时会读这个字段。
+    public: isPublic !== false,
     createdAt: new Date().toISOString()
   }, null, 2) + '\n';
 }

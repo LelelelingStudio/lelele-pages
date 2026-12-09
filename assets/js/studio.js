@@ -569,7 +569,7 @@
       b.classList.toggle('on', b.dataset.mode === m);
     });
     $('keyField').hidden = m === 'create';
-    $('publicField').hidden = m !== 'create';
+    $('publicField').hidden = m === 'delete';
     $('btnGo').textContent = m === 'delete' ? '确认下线' : (m === 'update' ? '覆盖更新' : '开始发布');
     $('btnGo').className = 'btn ' + (m === 'delete' ? 'btn-danger' : 'btn-primary');
     var hint = $('modeHint');
@@ -677,7 +677,7 @@
 
       // 每次发布都重新写一份管理凭据文件，否则站点会失去更新权限
       var hash = await pack.sha256Hex(finalKey);
-      entries.push(['.deploy-meta.json', pack.metaContent({ keyHash: hash, prefix: prefix })]);
+      entries.push(['.deploy-meta.json', pack.metaContent({ keyHash: hash, prefix: prefix, isPublic: $('inPublic').checked })]);
 
       setGoHint('正在打包 ' + entries.length + ' 个文件…');
       var tgz = await pack.packTarGz(entries);
@@ -806,6 +806,24 @@
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     toast('已下载备份文件');
+  }
+
+  /** 更新模式下，把站点当前「是否公开」拉回来预填，避免用户没注意就被改回公开 */
+  async function syncPublicFlag(prefix) {
+    if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(prefix)) return;
+    try {
+      var res = await fetch(API_BASE + '/api/meta?prefix=' + encodeURIComponent(prefix),
+        { signal: timeoutSignal(20000) });
+      var d = await res.json().catch(function () { return null; });
+      if (res.ok && d && d.ok && typeof d.public === 'boolean') {
+        $('inPublic').checked = d.public;
+        $('publicHint').textContent = d.public
+          ? '当前：公开展示在首页。取消勾选并发布会把它从首页撤下。'
+          : '当前：不公开展示。勾选并发布会重新出现在首页。';
+      } else if (res.status === 404) {
+        $('publicHint').textContent = '这个前缀还没被占用。';
+      }
+    } catch (e) { /* 读不到就沿用当前勾选状态 */ }
   }
 
   /* ── 分享图 ───────────────────────────────────────── */
@@ -1036,8 +1054,10 @@
     $('btnGo').onclick = function () { mode === 'delete' ? doTeardown() : doDeploy(); };
 
     $('inPrefix').addEventListener('change', function () {
-      var k = getKey(this.value.trim().toLowerCase());
+      var p = this.value.trim().toLowerCase();
+      var k = getKey(p);
       if (k && !$('inKey').value) $('inKey').value = k;
+      if (mode === 'update') syncPublicFlag(p);
     });
 
     // 成功弹窗
