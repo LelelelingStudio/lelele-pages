@@ -58,21 +58,27 @@ function parseAgo(text, now) {
   return now - n * ms;
 }
 
-/** 从站点抓 <title>，超时或失败返回 null */
-async function fetchTitle(url) {
+/**
+ * 访问站点根路径，一次拿到「活着没」和「标题是什么」。
+ * surge list 偶尔会残留已经删掉、或发布到一半的域名，光看列表会把死站也收进去，
+ * 所以这里以站点能否真正打开为准。
+ */
+async function fetchSite(domain) {
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 6000);
-    const res = await fetch(url, { signal: ctl.signal, redirect: 'follow' });
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    const res = await fetch('https://' + domain + '/?t=' + Date.now(), {
+      signal: ctl.signal, redirect: 'follow',
+      headers: { 'cache-control': 'no-cache' }
+    });
     clearTimeout(timer);
-    if (!res.ok) return null;
+    if (!res.ok) return { alive: false, title: null };
     const html = await res.text();
     const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    if (!m) return null;
-    const t = m[1].replace(/\s+/g, ' ').trim();
-    return t || null;
+    const t = m ? m[1].replace(/\s+/g, ' ').trim() : '';
+    return { alive: true, title: t || null };
   } catch {
-    return null;
+    return { alive: false, title: null };
   }
 }
 
@@ -138,7 +144,15 @@ async function main() {
 
   const items = [];
   const hidden = [];
+  const dead = [];
   for (const r of rows) {
+    // 先确认站点真的能打开：surge list 可能残留已删除或发布到一半的域名
+    const site = await fetchSite(r.domain);
+    if (!site.alive) {
+      dead.push(r.prefix);
+      continue;
+    }
+
     // 作者在发布时勾掉了「允许在首页展示」→ 不收，但要告诉他
     const isPublic = await fetchIsPublic(r.domain);
     if (!isPublic) {
@@ -150,8 +164,7 @@ async function main() {
     let title = TITLE_OVERRIDE[r.prefix] || prev?.title || null;
 
     if (!title || !TITLE_OVERRIDE[r.prefix]) {
-      const live = await fetchTitle('https://' + r.domain + '/');
-      if (live) title = live;
+      if (site.title) title = site.title;
     }
     if (!title) {
       title = r.prefix.charAt(0).toUpperCase() + r.prefix.slice(1);
@@ -181,6 +194,11 @@ async function main() {
   if (hidden.length) {
     console.log(`\n跳过 ${hidden.length} 个（作者取消了首页展示）：`);
     hidden.forEach(p => console.log(`  - ${p}`));
+  }
+
+  if (dead.length) {
+    console.log(`\n跳过 ${dead.length} 个（列表里有但打不开，可能已删除）：`);
+    dead.forEach(p => console.log(`  - ${p}`));
   }
 
   if (DRY) {

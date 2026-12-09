@@ -1,42 +1,36 @@
 {
-  "updatedAt": "2026-12-09T03:46:40.068Z",
+  "updatedAt": "2026-12-09T04:02:24.855Z",
   "note": "由 scripts/showroom.mjs 自动生成，请勿手工编辑 createdAt；title 可改但下次运行会被站点 <title> 覆盖",
-  "count": 6,
+  "count": 5,
   "items": [
-    {
-      "prefix": "project-picker",
-      "title": "LelelelingStudio · 项目清单确认",
-      "createdAt": "2026-12-09T03:44:40.068Z",
-      "firstSeenAt": "2026-12-09T03:46:16.804Z"
-    },
     {
       "prefix": "lmcl",
       "title": "LMCL · 了了了启动器",
-      "createdAt": "2026-12-08T10:46:40.068Z",
+      "createdAt": "2026-12-08T11:02:24.855Z",
       "firstSeenAt": "2026-12-09T00:57:29.363Z"
     },
     {
       "prefix": "lottery",
       "title": "黑暗料理抽奖",
-      "createdAt": "2026-12-05T03:46:40.068Z",
+      "createdAt": "2026-12-05T04:02:24.855Z",
       "firstSeenAt": "2026-12-05T13:56:34.267Z"
     },
     {
       "prefix": "parkour",
       "title": "了了了游小跑酷 · LeleleGameminiparkour",
-      "createdAt": "2026-12-05T03:46:40.068Z",
+      "createdAt": "2026-12-05T04:02:24.855Z",
       "firstSeenAt": "2026-12-05T13:56:34.267Z"
     },
     {
       "prefix": "chess",
       "title": "Chess — Lelele Games",
-      "createdAt": "2026-12-04T03:46:40.068Z",
+      "createdAt": "2026-12-04T04:02:24.855Z",
       "firstSeenAt": "2026-12-04T13:33:36.691Z"
     },
     {
       "prefix": "test",
       "title": "Bibletree: an interactive map of Bible characters",
-      "createdAt": "2026-12-04T03:46:40.068Z",
+      "createdAt": "2026-12-04T04:02:24.855Z",
       "firstSeenAt": "2026-12-04T13:33:50.846Z"
     }
   ]
